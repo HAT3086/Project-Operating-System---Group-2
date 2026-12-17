@@ -90,7 +90,14 @@ fi
 # --- checkpoint 2 ----------------------------------------------------------
 check "Paging: LRU, 3 frames -> 12 faults (textbook Sec. 10.4.4)" \
       "$BIN workloads/paging_p1.txt --frames 3 --replace lru" "page_faults=12"
-# TODO: a Clock case you computed by hand (the textbook has none, make one).
+# Our own case, worked out by hand (see the comment in the workload file):
+# reference string 1,2,3,4,2,1,2,3,5,1 with 3 frames.
+check "Paging: own case, FIFO, 3 frames -> 9 faults" \
+      "$BIN workloads/cp2_clock.txt --frames 3 --replace fifo" "page_faults=9"
+check "Paging: own case, LRU, 3 frames -> 8 faults" \
+      "$BIN workloads/cp2_clock.txt --frames 3 --replace lru" "page_faults=8"
+check "Paging: own case, Clock, 3 frames -> 7 faults" \
+      "$BIN workloads/cp2_clock.txt --frames 3 --replace clock" "page_faults=7"
 
 check "Disk: SSTF, head 53 -> 236" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --disk sstf" "head_movement=236"
@@ -98,6 +105,28 @@ check "Disk: SCAN moving down, head 53 -> 236" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction down --disk scan" "head_movement=236"
 check "Disk: C-LOOK moving up, head 53 -> 322" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction up --disk clook" "head_movement=322"
+# The other direction of each, worked out by hand:
+#   SCAN up:     53 -> 199 (edge) -> 14  = 146 + 185       = 331
+#   C-LOOK down: 53 -> 14, jump to 183, -> 65 = 39 + 169 + 118 = 326
+check "Disk: SCAN moving up, head 53 -> 331" \
+      "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction up --disk scan" "head_movement=331"
+check "Disk: C-LOOK moving down, head 53 -> 326" \
+      "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction down --disk clook" "head_movement=326"
+
+# Workload generator: a generated workload must run to completion with the
+# new policies, and the same seed must give the same file. check() runs its
+# command without a shell, so the files are written first.
+gen_a=$(mktemp); gen_b=$(mktemp)
+python3 tools/gen_workload.py --procs 5 --seed 1 > "$gen_a"
+python3 tools/gen_workload.py --procs 5 --seed 1 > "$gen_b"
+check "Generator: 5 generated processes finish (LRU, SCAN)" \
+      "$BIN $gen_a --frames 8 --replace lru --disk scan" "finished=5/5"
+check "Generator: same seed gives the same workload" \
+      "cmp $gen_a $gen_b" ""
+python3 tools/gen_workload.py --procs 4 --seed 2 --disk-pattern local --disk-prob 1 > "$gen_b"
+check "Generator: local disk pattern, Clock and C-LOOK, finishes" \
+      "$BIN $gen_b --frames 6 --replace clock --disk clook" "finished=4/4"
+rm -f "$gen_a" "$gen_b"
 
 echo "---"
 echo "$pass passed, $skip skipped (not implemented yet), $([ $fail = 0 ] && echo 0 || echo some) failed"

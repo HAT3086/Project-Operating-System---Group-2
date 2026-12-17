@@ -1,8 +1,7 @@
 /*
  * disk.c: one disk, one head, one request served at a time.
  *
- * FCFS is given.
- * TODO checkpoint 2:
+ * FCFS is given. Checkpoint 2 adds:
  *   SSTF    the request nearest to the head.
  *   SCAN    keep going in the current direction, go to the edge of the
  *           disk, then turn around. Tell disk_kick() about the trip to the
@@ -59,13 +58,55 @@ static int sstf_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
 
 static disk_sched_t ds_sstf = { "sstf", sstf_init, sstf_pick };
 
-/* SCAN */
-static void scan_init(void) { die("disk scheduler 'scan' is not implemented yet (src/disk.c)"); }
-static disk_sched_t ds_scan = { "scan", scan_init, NULL };
+/* The pending request nearest to h on the side the head is moving to
+ * (cylinder >= h going up, <= h going down), or -1 if there is none.
+ * Ties: strict < keeps the earlier, older request, as in SSTF. */
+static int nearest_in_dir(const dreq_t *p, int n, int h, int dir)
+{
+    int best = -1;
+    for (int i = 0; i < n; i++) {
+        if (dir > 0 && p[i].cylinder < h) continue;
+        if (dir < 0 && p[i].cylinder > h) continue;
+        if (best < 0 || labs((long)p[i].cylinder - h) < labs((long)p[best].cylinder - h))
+            best = i;
+    }
+    return best;
+}
 
-/* C-LOOK */
-static void clook_init(void) { die("disk scheduler 'clook' is not implemented yet (src/disk.c)"); }
-static disk_sched_t ds_clook = { "clook", clook_init, NULL };
+/* SCAN: keep moving in the current direction and serve the nearest request
+ * ahead. When nothing is left ahead, go on to the edge of the disk (via[0],
+ * so disk_kick() counts the trip), turn around and serve the nearest request
+ * on the other side. The new direction stays in *dir for the next call. */
+static void scan_init(void) {}
+static int scan_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    int i = nearest_in_dir(p, n, h, *dir);
+    if (i >= 0) return i;
+    via[0] = (*dir > 0) ? cfg.cylinders - 1 : 0;
+    *dir = -*dir;
+    return nearest_in_dir(p, n, via[0], *dir);
+}
+static disk_sched_t ds_scan = { "scan", scan_init, scan_pick };
+
+/* C-LOOK: serve requests only while moving in *dir, up to the last one, then
+ * jump straight to the farthest request at the other end (the lowest when
+ * moving up) and go on in the same direction. No trip to the edge, so via[]
+ * stays -1; disk_kick() counts the jump itself. *dir never changes. */
+static void clook_init(void) {}
+static int clook_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    (void)via;
+    int i = nearest_in_dir(p, n, h, *dir);
+    if (i >= 0) return i;
+    int far = 0;                                /* ties: the older request */
+    for (int k = 1; k < n; k++) {
+        if (*dir > 0 ? p[k].cylinder < p[far].cylinder
+                     : p[k].cylinder > p[far].cylinder)
+            far = k;
+    }
+    return far;
+}
+static disk_sched_t ds_clook = { "clook", clook_init, clook_pick };
 
 static disk_sched_t *all[] = { &ds_fcfs, &ds_sstf, &ds_scan, &ds_clook };
 
