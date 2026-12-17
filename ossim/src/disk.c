@@ -39,11 +39,25 @@ static int  fcfs_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
 }
 static disk_sched_t ds_fcfs = { "fcfs", fcfs_init, fcfs_pick };
 
-/* SSTF
- * TODO: return the index with the smallest |cylinder - h|. Can a request
- * starve? Say something about it in your report (Sec. 11.2.2). */
-static void sstf_init(void) { die("disk scheduler 'sstf' is not implemented yet (src/disk.c)"); }
-static disk_sched_t ds_sstf = { "sstf", sstf_init, NULL };
+/* SSTF: serve the pending request nearest to the head.
+ * Ties: strict < keeps the earlier index, and pending[] is oldest-first,
+ * so the older request wins. A far request can starve if nearer ones
+ * keep arriving. */
+static void sstf_init(void) {}
+static int sstf_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    (void)dir; (void)via;
+    int best = 0;
+
+    for (int i = 1; i < n; i++) {
+        if (labs((long)p[i].cylinder - h) < labs((long)p[best].cylinder - h)) {
+            best = i;
+        }
+    }
+    return best;
+}
+
+static disk_sched_t ds_sstf = { "sstf", sstf_init, sstf_pick };
 
 /* SCAN */
 static void scan_init(void) { die("disk scheduler 'scan' is not implemented yet (src/disk.c)"); }
