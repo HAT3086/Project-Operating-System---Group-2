@@ -1,0 +1,185 @@
+% COMP2040 Group Project - Checkpoint 2, progress report 2 (Group 2).
+% Overleaf compiler: pdfLaTeX. Limit: at most two pages.
+% Numbers come from runs of the same commands on the checkpoint-2 code.
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[a4paper,left=15mm,right=15mm,top=15mm,bottom=11mm,
+  headheight=12pt,headsep=8pt,footskip=16pt]{geometry}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage[hidelinks,pdftitle={COMP2040 Group 2 - Checkpoint 2 progress report},
+            pdfauthor={Group 2}]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small COMP2040 Operating Systems}
+\fancyhead[R]{\small Group Project -- Checkpoint 2}
+\fancyfoot[C]{\small\thepage\ / \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.5pt}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\setlist{leftmargin=1.5em,itemsep=0.5pt,parsep=0pt,topsep=1.5pt,partopsep=0pt}
+\lstdefinestyle{terminal}{basicstyle=\scriptsize\ttfamily,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  frame=l,framerule=1.2pt,rulecolor=\color{black!30},
+  xleftmargin=8pt,framexleftmargin=6pt,aboveskip=2pt,belowskip=2pt,
+  breaklines=true,breakatwhitespace=true,postbreak=\mbox{\hspace{1.5em}},
+  upquote=true,language={}}
+\lstset{style=terminal}
+\newcommand{\code}[1]{\texttt{#1}}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Group 2 --- Progress Report 2: Memory, Disk and the Generator}\\[3pt]
+\begin{tabular}{lll}
+Nguyen Quang Huy (V202401400) & Hoang Anh Tu (V202401388) & Vu Hoang Giang (V202401411)
+\end{tabular}\\[2pt]
+Repository: \url{https://github.com/HAT3086/Project-Operating-System---Group-2}
+\end{center}
+\vspace{-6pt}
+
+\section{Status and compile output}
+All Checkpoint~2 parts are implemented: LRU and Clock in \code{src/mem.c}; SSTF, SCAN and C-LOOK in \code{src/disk.c};
+the workload generator \code{tools/gen\_workload.py}; our own Clock case \code{workloads/cp2\_clock.txt}; and 12 new checks in
+\code{tests/run.sh}. \code{make test} gives \textbf{57 passed, 0 skipped, 0 failed}. No other starter source, header or Makefile was changed.
+Theme: \textbf{Theme~8, Deadlock Recovery} (Section~6). Output of \code{make CC=gcc} with the original flags, no warnings
+(Ubuntu 22.04, GCC 11.4.0, GNU Make 4.3):
+\begin{lstlisting}
+mkdir -p build
+gcc -std=c99 -Wall -Wextra -Werror -O2 -g -Iinclude -c -o build/disk.o src/disk.c
+gcc -std=c99 -Wall -Wextra -Werror -O2 -g -Iinclude -c -o build/mem.o src/mem.c
+   ... (the other ten source files the same way)
+gcc -std=c99 -Wall -Wextra -Werror -O2 -g -Iinclude -o ossim build/disk.o build/event.o build/kernel.o build/main.o build/mem.o build/metrics.o build/process.o build/queue.o build/sched.o build/sync.o build/util.o build/workload.o
+\end{lstlisting}
+
+\section{Page replacement}
+Replacement is global over the \code{-{}-frames} frames. Each policy is a \code{replacer\_t} like FIFO. A victim is chosen
+only among frames that hold a page and are not still loading.
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.22\linewidth}@{}}
+\toprule
+ & \textbf{Data kept} & \textbf{How the victim is picked} & \textbf{Ties}\\
+\midrule
+LRU & \code{frames[i].last\_used}, set to \code{now} by \code{mem\_access()} on every hit and by \code{mem\_install()} on loading, so our hooks add nothing. & The frame with the smallest \code{last\_used}. & Same tick: the lower frame number. \\
+Clock & \code{frames[i].referenced}, set on every hit and on loading; a \code{clock\_hand} that keeps its place between calls (0 at start). & The hand moves round the frames: a set bit is cleared and the frame passed over; the first frame with a clear bit is the victim, and the hand stops just after it. At most two rounds. & Decided by the hand's position. \\
+\bottomrule
+\end{tabularx}}
+
+Because a newly loaded page also has its bit set, it always gets one second chance. When every bit is set, one round clears them all and Clock evicts the frame under the hand, as FIFO would.
+
+\section{Disk scheduling}
+A disk policy is a \code{pick()} over the pending requests, which are kept oldest first. A helper \code{nearest\_in\_dir()}
+returns the closest request at or beyond the head in the current direction.
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+\toprule
+ & \textbf{Rule} & \textbf{Ties and notes}\\
+\midrule
+SSTF & The request with the smallest $|\text{cylinder} - \text{head}|$. & Strict $<$, so the older request wins. A far request can starve while nearer ones keep arriving. \\
+SCAN & Serve the nearest request ahead. If none is left, put the edge (0 or 199) in \code{via[0]}, so \code{disk\_kick()} counts the trip, reverse \code{*dir} and serve the nearest request on the other side. & The new direction is kept for the next call. \\
+C-LOOK & Serve the nearest request ahead. If none is left, jump straight to the farthest request at the other end (the lowest when moving up); the jump is counted as head movement. \code{via[]} stays empty. & Serves in the \code{-{}-direction} given; the direction never changes. \\
+\bottomrule
+\end{tabularx}}
+
+\textbf{Rule we were unsure about.} The handout defines C-LOOK moving up; we let it follow \code{-{}-direction}, so moving down it serves downwards and jumps to the highest request.
+
+\section{How we checked}
+\textbf{Textbook values} (already in \code{tests/run.sh}), all reproduced: paging on \code{paging\_p1.txt} with 3 frames gives
+FIFO 15 and LRU 12 faults; disk on \code{disk\_textbook.txt} with \code{-{}-head 53} gives FCFS 640, SSTF 236, SCAN (down) 236 and C-LOOK (up) 322.
+\textbf{Our own hand computations:}
+\begin{itemize}
+\item SCAN up: $53 \to 199$ (edge) $\to 14$, so $146 + 185 = 331$. C-LOOK down: $53 \to 14$, jump to 183, then $\to 65$, so $39 + 169 + 118 = 326$.
+\item Clock, \code{cp2\_clock.txt}: 3 frames, reference string 1,2,3,4,2,1,2,3,5,1. By hand FIFO 9, LRU 8 and Clock 7 faults; ossim agrees.
+\end{itemize}
+
+{\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}l*{10}{c}@{}}
+\toprule
+Reference & 1 & 2 & 3 & 4 & 2 & 1 & 2 & 3 & 5 & 1\\
+\midrule
+Frames F0, F1, F2 & 1,--,-- & 1,2,-- & 1,2,3 & \textbf{4},2,3 & 4,2,3 & 4,2,\textbf{1} & 4,2,1 & \textbf{3},2,1 & 3,\textbf{5},1 & 3,5,1\\
+Reference bits & 1,0,0 & 1,1,0 & 1,1,1 & 1,0,0 & 1,1,0 & 1,0,1 & 1,1,1 & 1,0,0 & 1,1,0 & 1,1,1\\
+Hand after & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 1 & 2 & 2\\
+Fault & F & F & F & F & & F & & F & F & \\
+\bottomrule
+\end{tabularx}}
+
+At reference 4 the hand clears all three bits and comes back to frame 0. At reference 1, page 2 loses its bit and page 3 is evicted.
+At reference 5 page 2's bit is still clear, so page 2 goes. The saving is at the sixth reference: FIFO evicts page 2 there, the oldest page, and faults on it again at once, while Clock passes over it because the hit just before set its bit.
+
+\textbf{Tests in \code{tests/run.sh}} (12 new checks): LRU 12; the Clock case under FIFO, LRU and Clock; SSTF, SCAN and C-LOOK
+in both directions; a generated workload finishes ($5/5$) with LRU and SCAN and ($4/4$) with Clock and C-LOOK; and the same seed gives the same file.
+
+\section{Workload generator}
+\code{tools/gen\_workload.py} (Python~3, standard library only) writes a workload in the format of \code{include/workload.h}.
+Each process has \code{-{}-bursts} CPU bursts of \code{-{}-burst-min}..\code{-{}-burst-max} ticks; after each burst but the last it does
+\code{io} with probability \code{-{}-io-prob} and a \code{disk} request with probability \code{-{}-disk-prob}.
+\textbf{Locality:} each process has a hot set of \code{-{}-hot-pages} pages; a reference goes there with probability \code{-{}-locality}, else to any of its \code{-{}-pages} pages.
+\textbf{Disk pattern:} \code{random} (any cylinder) or \code{local} (within $\pm$\code{-{}-disk-spread} of one cylinder per process).
+Arrivals, priorities and \code{-{}-seed} are options too; the same arguments always give the same file.
+
+\section{Theme: Theme 8, Deadlock Recovery (plan)}
+With a new \code{-{}-recover <policy>} option, when \code{deadlock\_check()} finds a deadlock ossim kills a victim with
+\code{kernel\_abort()} (which frees all it holds) and checks again until no deadlock remains; without the option nothing changes.
+\begin{itemize}
+\item \textbf{Victim policies:} \code{min-cpu} (least CPU used, least work lost) and \code{lowest-prio}. If we add rollback, the number of earlier rollbacks counts in the victim's cost, so the same process is not always chosen.
+\item \textbf{Check:} the detection example of textbook Sec.~8.6.2, worked by hand for each policy.
+\item \textbf{Experiment:} detection interval 1, 2, 5, 10 and 20 ticks against how long deadlocks go unnoticed and how much CPU work the victims lose.
+\item \textbf{Timeline:} Week 13 build it and pass the hand check; Week 14 the experiment; Week 15 report and demo.
+\end{itemize}
+
+\section{Terminal output}
+\begin{lstlisting}
+$ make test
+...
+57 passed, 0 skipped (not implemented yet), 0 failed
+$ for r in fifo lru clock; do ./ossim workloads/cp2_clock.txt --frames 3 --replace $r | grep -o 'page_faults=[0-9]*'; done
+page_faults=9
+page_faults=8
+page_faults=7
+$ ./ossim workloads/disk_textbook.txt --no-paging --head 53 --direction down --disk scan | grep -o 'head_movement=[0-9]*'
+head_movement=236
+$ python3 tools/gen_workload.py --procs 5 --seed 1 > /tmp/gen.txt && ./ossim /tmp/gen.txt --frames 8 --replace lru --disk scan
+  ...
+  ticks=300 finished=5/5 aborted=0
+  mem_refs=86 page_faults=37 evictions=26 fault_rate=0.4302 frame_waits=0
+  disk_requests=40 head_movement=2357 avg_disk_wait=18.40 head=31
+\end{lstlisting}
+
+\section{What does not work yet, and limits}
+\begin{itemize}
+\item The theme is not implemented yet (planned for Week 13); deadlocks are still only detected.
+\item SSTF can starve a far request; SCAN and C-LOOK cannot. Replacement is global only.
+\item The generator makes CPU, \code{io} and \code{disk} operations only, not semaphores or resources, and its locality model is a simple hot set.
+\item The Clock check is one hand-computed string; the checks are evidence, not proof.
+\end{itemize}
+
+\section{Who did what}
+\begin{itemize}
+\item \textbf{Vu Hoang Giang:} wrote SSTF. SCAN, C-LOOK, LRU, Clock, the Clock case, the generator and the new checks were drafted with an AI assistant (Claude) at his request; he reviewed and tested them. Drafted this report, also with AI assistance. \todo{check and adjust}
+\item \textbf{Hoang Anh Tu:} \todo{what Tu actually did, e.g.\ reviewed and committed the generator, approved a pull request}
+\item \textbf{Nguyen Quang Huy:} \todo{what Huy actually did, e.g.\ reviewed and committed LRU and Clock, checked the Clock case by hand}
+\end{itemize}
+
+\end{document}
