@@ -1,0 +1,10 @@
+# Checkpoint 2: our own hand-computed case for Clock (second chance).
+# One process, 3 frames, reference string 1,2,3,4,2,1,2,3,5,1.
+# Worked out by hand (hand starts at frame 0; a loaded page and a hit both
+# set the reference bit, as in mem_install() and mem_access()):
+#   FIFO 9 faults | LRU 8 faults | Clock 7 faults
+#   ./ossim workloads/cp2_clock.txt --frames 3 --replace clock
+
+process P1 arrive=0 pages=6
+    cpu 10 refs=1,2,3,4,2,1,2,3,5,1
+end
