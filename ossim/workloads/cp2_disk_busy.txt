@@ -1,0 +1,18 @@
+# Checkpoint 2: our own disk case, worked out by hand.
+# A (cylinder 60) and B (90) arrive at t=0; C (55) arrives at t=1, while the
+# disk is still serving A. Head at 50. A request takes ceil(moved/10)+1 ticks.
+#   SSTF: A (t=0-2, 10), C (t=2-4, 5), B (t=4-9, 35)   = 50
+#   FCFS: A (t=0-2, 10), B (t=2-6, 30), C (t=6-11, 35) = 75
+#   ./ossim workloads/cp2_disk_busy.txt --no-paging --head 50 --disk sstf
+
+process A arrive=0 pages=1
+    disk 60
+end
+
+process B arrive=0 pages=1
+    disk 90
+end
+
+process C arrive=1 pages=1
+    disk 55
+end

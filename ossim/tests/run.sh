@@ -112,6 +112,12 @@ check "Disk: SCAN moving up, head 53 -> 331" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction up --disk scan" "head_movement=331"
 check "Disk: C-LOOK moving down, head 53 -> 326" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction down --disk clook" "head_movement=326"
+# Our own case, worked out by hand (see the comment in the workload file):
+# C arrives at t=1 while the disk is serving A.
+check "Disk: SSTF, request arrives while busy, head 50 -> 50" \
+      "$BIN workloads/cp2_disk_busy.txt --no-paging --head 50 --disk sstf" "head_movement=50"
+check "Disk: FCFS, request arrives while busy, head 50 -> 75" \
+      "$BIN workloads/cp2_disk_busy.txt --no-paging --head 50 --disk fcfs" "head_movement=75"
 
 # Workload generator: a generated workload must run to completion with the
 # new policies, and the same seed must give the same file. check() runs its
