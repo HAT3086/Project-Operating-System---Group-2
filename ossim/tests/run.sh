@@ -117,8 +117,11 @@ check "Disk: C-LOOK moving down, head 53 -> 326" \
 # new policies, and the same seed must give the same file. check() runs its
 # command without a shell, so the files are written first.
 gen_a=$(mktemp); gen_b=$(mktemp)
-python3 tools/gen_workload.py --procs 5 --seed 1 > "$gen_a"
-python3 tools/gen_workload.py --procs 5 --seed 1 > "$gen_b"
+if ! python3 tools/gen_workload.py --procs 5 --seed 1 > "$gen_a" ||
+   ! python3 tools/gen_workload.py --procs 5 --seed 1 > "$gen_b" ||
+   [ ! -s "$gen_a" ]; then
+    echo "FAIL  Generator: script failed or printed nothing"; fail=1
+fi
 check "Generator: 5 generated processes finish (LRU, SCAN)" \
       "$BIN $gen_a --frames 8 --replace lru --disk scan" "finished=5/5"
 check "Generator: same seed gives the same workload" \
