@@ -19,7 +19,7 @@ experiments.
 | Checkpoint | Scope | Status |
 |---|---|---|
 | 1 (Week 8) | SJF, SRTF, PRIO, MLFQ; deadlock detection; hand-computed tests | Done: `make test` gives 45 passed, 4 skipped, 0 failed |
-| 2 (Week 12) | LRU and Clock; SSTF, SCAN and C-LOOK; workload generator; theme choice | Not started (the 4 skipped tests) |
+| 2 (Week 12) | LRU and Clock; SSTF, SCAN and C-LOOK; workload generator in `ossim/gen/`; theme choice (Theme 8, Deadlock Recovery) | Done: `make test` gives 59 passed, 0 skipped, 0 failed |
 | Final (Week 15) | Theme extension, experiments, 8-10 page report, presentation | Not started |
 
 ## Build and test
