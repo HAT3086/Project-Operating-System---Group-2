@@ -204,28 +204,28 @@
 \end{frame}
 
 % =========================================================================
-% SLIDE 2: OBJECTIVES & SCOPE
+% SLIDE 2: OBJECTIVES
 % =========================================================================
-\begin{frame}{Project Objectives \& Simulator Scope}
+\begin{frame}{What We Built}
   \accentbanner{%
-    \textcolor{vinNavy}{\textbf{ossim}} --- a tick-driven C99 kernel simulator (\codesm{-std=c99 -Wall -Wextra -Werror}, zero external libraries) integrating CPU scheduling, deadlock handling, virtual memory, and disk I/O with reproducible experiments.%
+    \textcolor{vinNavy}{\textbf{ossim}} is a small operating system simulator written in C. Time moves in ticks, and the same input gives the same result.%
   }
 
   \vspace{0.46cm}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.32\textwidth}
       \vinunicard{1.98cm}{CPU Scheduling}{%
-        Six policies on a shared ready-queue API: \code{FCFS}, \code{RR}, \code{SJF}, \code{SRTF}, \code{PRIO}, and 3-level \code{MLFQ}.%
-      }
-    \end{column}
-    \begin{column}{0.32\textwidth}
-      \vinunicard{1.98cm}{Deadlock Detection}{%
-        Multi-instance textbook Sec.\,8.6.2 algorithm over \code{Available}, \code{Allocation}, and \code{Request} matrices.%
+        \textbf{Who runs next?}\\ FCFS, RR, SJF, SRTF, PRIO and a 3-level MLFQ.%
       }
     \end{column}
     \begin{column}{0.32\textwidth}
       \vinunicard{1.98cm}{Page Replacement}{%
-        Global \code{FIFO}, \code{LRU}, and \code{Clock} replacement over \code{-{}-frames} with disk-backed page-in latency.%
+        \textbf{Which page leaves memory?}\\ FIFO, LRU and Clock.%
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \vinunicard{1.98cm}{Disk Scheduling}{%
+        \textbf{Which request is next?}\\ FCFS, SSTF, SCAN and C-LOOK.%
       }
     \end{column}
   \end{columns}
@@ -233,27 +233,27 @@
   \vspace{0.26cm}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.32\textwidth}
-      \vinunicard{1.98cm}{Disk Scheduling}{%
-        \code{FCFS}, \code{SSTF}, \code{SCAN} (via cylinder edges), and \code{C-LOOK} over seek-modeled requests.%
+      \vinunicard{1.98cm}{Deadlock Detection}{%
+        \textbf{Who is stuck?}\\ The textbook algorithm (Sec.\,8.6.2).%
       }
     \end{column}
     \begin{column}{0.32\textwidth}
-      \vinunicard{1.98cm}{Workload Generator}{%
-        Deterministic Python\,3 generator (\code{-{}-seed}) with hot-set page locality and local/random disk patterns.%
+      \vinunicard{1.98cm}{Our Theme: Recovery}{%
+        \textbf{How do we break a deadlock?}\\ Abort a victim (\code{-{}-recover}).%
       }
     \end{column}
     \begin{column}{0.32\textwidth}
-      \vinunicard{1.98cm}{Theme 8 \& Experiments}{%
-        Opt-in \code{-{}-recover} (two victim policies), offline Web UI, and three multi-seed CSV experiments.%
+      \vinunicard{1.98cm}{Experiments}{%
+        \textbf{What did we learn?}\\ Three experiments on random workloads.%
       }
     \end{column}
   \end{columns}
 \end{frame}
 
 % =========================================================================
-% SLIDE 3: HOW THE KERNEL WORKS (Tick Loop & Events)
+% SLIDE 3: HOW THE KERNEL WORKS
 % =========================================================================
-\begin{frame}{How the Kernel Works: Tick Loop \& Events}
+\begin{frame}{How the Kernel Works: One Loop, One Tick at a Time}
   \begin{center}
   \vspace{-0.16cm}
   \resizebox{0.98\linewidth}{!}{%
@@ -270,17 +270,15 @@
     arr/.style={-{Stealth[length=2.2mm,width=1.8mm]}, thick, vinBlue},
     looparr/.style={-{Stealth[length=2.2mm,width=1.8mm]}, thick, vinRed, dashed}
   ]
-    % Row 1: steps 1 -> 4 (every heading strictly 1 line, uniform box height)
-    \node[stepbox] (s1) at (0,0)     {\textcolor{vinNavy}{\textbf{1. deliver\_events()}}\\[1pt]arrivals, I/O \& disk done};
-    \node[stepbox] (s2) at (3.78,0)  {\textcolor{vinNavy}{\textbf{2. wake\_frame\_waiters()}}\\[1pt]retry blocked faults};
-    \node[stepbox] (s3) at (7.56,0)  {\textcolor{vinNavy}{\textbf{3. disk\_kick()}}\\[1pt]start idle disk request};
-    \node[stepbox] (s4) at (11.34,0) {\textcolor{vinNavy}{\textbf{4. preempt / dispatch}}\\[1pt]\codesm{should\_preempt()}, \codesm{pick()}};
+    \node[stepbox] (s1) at (0,0)     {\textcolor{vinNavy}{\textbf{1. Deliver events}}\\[1pt]arrivals, finished I/O};
+    \node[stepbox] (s2) at (3.78,0)  {\textcolor{vinNavy}{\textbf{2. Retry page faults}}\\[1pt]that found no free frame};
+    \node[stepbox] (s3) at (7.56,0)  {\textcolor{vinNavy}{\textbf{3. Start the disk}}\\[1pt]if it is idle};
+    \node[stepbox] (s4) at (11.34,0) {\textcolor{vinNavy}{\textbf{4. Choose a process}}\\[1pt]preempt, then pick};
 
-    % Row 2: steps 5 -> 8
-    \node[stepbox] (s5) at (0,-1.48)     {\textcolor{vinNavy}{\textbf{5. account()}}\\[1pt]+1 wait or block tick};
-    \node[execbox] (s6) at (3.78,-1.48)  {\textbf{6. execute\_tick()}\\[1pt]mem ref, fault or 1 CPU tick};
-    \node[stepbox] (s7) at (7.56,-1.48)  {\textcolor{vinNavy}{\textbf{7. disk\_kick()}}\\[1pt]dispatch new page-ins};
-    \node[stepbox] (s8) at (11.34,-1.48) {\textcolor{vinNavy}{\textbf{8. deadlock\_check()}}\\[1pt]if \codesm{now \% k == 0}; \codesm{now++}};
+    \node[stepbox] (s5) at (0,-1.48)     {\textcolor{vinNavy}{\textbf{5. Count time}}\\[1pt]waiting and blocked};
+    \node[execbox] (s6) at (3.78,-1.48)  {\textbf{6. Run one tick}\\[1pt]CPU work or a page fault};
+    \node[stepbox] (s7) at (7.56,-1.48)  {\textcolor{vinNavy}{\textbf{7. Start the disk}}\\[1pt]for new requests};
+    \node[stepbox] (s8) at (11.34,-1.48) {\textcolor{vinNavy}{\textbf{8. Check for deadlock}}\\[1pt]every $k$ ticks};
 
     \draw[arr] (s1) -- (s2);
     \draw[arr] (s2) -- (s3);
@@ -290,7 +288,7 @@
     \draw[arr] (s6) -- (s7);
     \draw[arr] (s7) -- (s8);
     \draw[looparr] (s8.east) -- ++(0.32,0) |- ([yshift=0.28cm]s1.north)
-      node[pos=0.73,above,font=\scriptsize,text=vinRed] {next tick while \codesm{finished < nprocs \&\& now < max\_ticks}}
+      node[pos=0.73,above,font=\scriptsize,text=vinRed] {next tick, until every process ends or the tick limit}
       -| (s1.north);
   \end{tikzpicture}}
   \end{center}
@@ -298,59 +296,58 @@
   \vspace{0.22cm}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.32\textwidth}
-      \vinunicardsm{1.75cm}{Event Min-Heap}{%
-        \codesm{EV\_ARRIVAL}, \codesm{EV\_IO\_DONE}, and \codesm{EV\_DISK\_DONE} pop in exact tick order before any scheduling runs.%
+      \vinunicard{1.75cm}{Events Come First}{%
+        If I/O ends at tick 6, the process can run at tick 6.%
       }
     \end{column}
     \begin{column}{0.32\textwidth}
-      \vinunicardsm{1.75cm}{Zero-Time Operations}{%
-        \codesm{kernel\_advance()} handles \codesm{signal}, \codesm{release}, and unblocked \codesm{wait}/\codesm{acquire} instantly; consecutive CPU bursts keep CPU.%
+      \vinunicard{1.75cm}{Some Steps Are Free}{%
+        \code{signal} and \code{release} take no time.%
       }
     \end{column}
     \begin{column}{0.32\textwidth}
-      \vinunicardsm{1.75cm}{Faults \& Frame Waiters}{%
-        A page fault burns 1 kernel tick (Gantt \codesm{-1}) and queues \codesm{DR\_PAGEIN}. If all frames are loading, jobs wait in \codesm{W\_PAGE}.%
+      \vinunicard{1.75cm}{Page Faults Cost Time}{%
+        One tick, then the process waits for the disk.%
       }
     \end{column}
   \end{columns}
 \end{frame}
 
 % =========================================================================
-% SLIDE 4: CPU SCHEDULERS & MLFQ CHOICES
+% SLIDE 4: CPU SCHEDULERS
 % =========================================================================
-\begin{frame}{CPU Schedulers \& Our MLFQ Choices}
+\begin{frame}{CPU Schedulers}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.57\textwidth}
-      {\small\textcolor{vinNavy}{\textbf{Six Policies in \code{src/sched.c}}}}\\[5pt]
+      {\small\textcolor{vinNavy}{\textbf{Six Policies}}}\\[5pt]
       {\footnotesize\renewcommand{\arraystretch}{1.26}%
       \rowcolors{2}{vinRowAlt}{white}
-      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.45cm}@{}}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
         \rowcolor{vinBlue}
         \textcolor{white}{\textbf{Policy}} &
-        \textcolor{white}{\textbf{Pick rule}} &
-        \textcolor{white}{\textbf{Preemption}} &
-        \textcolor{white}{\textbf{Ties}} \\
-        \textbf{FCFS} & Ready-queue head & None & FIFO \\
-        \textbf{RR}   & Ready-queue head & After \code{q} ticks & FIFO \\
-        \textbf{SJF}  & Min \codesm{burst\_remaining} & None & FIFO \\
-        \textbf{SRTF} & Min \codesm{burst\_remaining} & Strictly shorter ready job & Keep CPU; FIFO \\
-        \textbf{PRIO} & Min \code{priority} (\#) & Higher now; equal after \code{q} & RR peers \\
-        \textbf{MLFQ} & Highest level (L0--L2) & Higher level, or full quantum & FIFO per level \\
+        \textcolor{white}{\textbf{Who runs next}} &
+        \textcolor{white}{\textbf{Interrupted by}} \\
+        \textbf{FCFS} & First in the queue & Nobody \\
+        \textbf{RR}   & First in the queue & End of its $q$ ticks \\
+        \textbf{SJF}  & Shortest CPU burst & Nobody \\
+        \textbf{SRTF} & Shortest burst left & A shorter burst \\
+        \textbf{PRIO} & Highest priority & A higher priority, or an equal one after $q$ ticks \\
+        \textbf{MLFQ} & Highest level & A higher level, or end of its quantum \\
       \end{tabularx}}
-      \vspace{0.20cm}
+      \vspace{0.30cm}
 
       \accentbanner{%
-        \textbf{Queue design:} \codesm{q\_pop\_min()} scans oldest-first with strict \codesm{<}, giving deterministic FIFO tie-breaking by entry order. \code{SJF}/\code{SRTF} schedule on exact \emph{current} burst length.%
+        \textbf{Ties:} the process that entered the queue first runs first.%
       }
     \end{column}
 
     \begin{column}{0.40\textwidth}
-      \vinunicard{5.65cm}{Our MLFQ Design Choices}{%
-        \begin{itemize}\setlength{\itemsep}{3pt}
-          \item \textbf{3 FIFO levels:} L0--L2 with quanta \code{q}, \code{2q}, \code{4q}; new arrivals enter \code{L0} tail.
-          \item \textbf{Demotion:} using the full quantum demotes one level (even if blocking at that tick); early block keeps level + fresh budget.
-          \item \textbf{Preemption:} higher-level preemption preserves used quantum ticks.
-          \item \textbf{Priority boost:} every \code{20} ticks (\code{t=20, 40, \dots}), even while CPU idle; merges \code{Q0$\to$Q1$\to$Q2} and resets blocked jobs.
+      \vinunicard{5.05cm}{Our MLFQ Rules}{%
+        \begin{itemize}\setlength{\itemsep}{6pt}
+          \item \textbf{Three levels:} quanta $q$, $2q$, $4q$. New processes start at the top.
+          \item \textbf{Down:} use the whole quantum, drop one level.
+          \item \textbf{Stay:} block early, keep the level.
+          \item \textbf{Boost:} every 20 ticks all return to the top, so nobody starves.
         \end{itemize}%
       }
     \end{column}
@@ -364,47 +361,45 @@
   \vspace{0.06cm}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.485\textwidth}
-      {\small\textcolor{vinNavy}{\textbf{Page Replacement (\code{src/mem.c})}}}\\[3pt]
-      \parbox[t][0.76cm][t]{\linewidth}{\scriptsize\textcolor{vinMuted}{Global over \codesm{-{}-frames}. Loading frames are skipped by every policy; Clock leaves their bit intact.}}\par\vspace{4pt}
-      {\scriptsize\renewcommand{\arraystretch}{1.28}%
+      {\small\textcolor{vinNavy}{\textbf{Which page leaves memory?}}}\\[6pt]
+      {\footnotesize\renewcommand{\arraystretch}{1.35}%
       \rowcolors{2}{vinRowAlt}{white}
       \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
         \rowcolor{vinBlue}
         \textcolor{white}{\textbf{Policy}} &
-        \textcolor{white}{\textbf{State \& Eviction Rule}} \\
-        \textbf{FIFO} & Evict oldest loaded resident frame (vulnerable to Belady's anomaly). \\
-        \textbf{LRU} & Update \codesm{last\_used = now} on load \& hit; evict oldest (tie: lower frame \#). \\
-        \textbf{Clock} & \codesm{referenced=1} on load \& hit; \codesm{clock\_hand} clears 1s, evicts first 0, advances past victim ($\le 2$ rounds). \\
+        \textcolor{white}{\textbf{Rule}} \\
+        \textbf{FIFO} & The page loaded first. \\
+        \textbf{LRU} & The page unused for the longest time. \\
+        \textbf{Clock} & One bit per frame. Bit 1: clear it, move on. Bit 0: evict. \\
       \end{tabularx}}
     \end{column}
 
     \begin{column}{0.485\textwidth}
-      {\small\textcolor{vinNavy}{\textbf{Disk Scheduling (\code{src/disk.c})}}}\\[3pt]
-      \parbox[t][0.76cm][t]{\linewidth}{\scriptsize\textcolor{vinMuted}{Pending queue stays oldest-first; \codesm{nearest\_in\_dir()} scans ahead. Seek: $\lceil \Delta / 10 \rceil + 1$ ticks.}}\par\vspace{4pt}
-      {\scriptsize\renewcommand{\arraystretch}{1.28}%
+      {\small\textcolor{vinNavy}{\textbf{Which disk request is next?}}}\\[6pt]
+      {\footnotesize\renewcommand{\arraystretch}{1.35}%
       \rowcolors{2}{vinRowAlt}{white}
       \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
         \rowcolor{vinBlue}
         \textcolor{white}{\textbf{Policy}} &
-        \textcolor{white}{\textbf{Selection Rule \& Movement}} \\
-        \textbf{FCFS} & Serve oldest pending request (no reordering). \\
-        \textbf{SSTF} & Smallest $|\text{cyl} - \text{head}|$; ties go to older request. \\
-        \textbf{SCAN} & Nearest ahead; if none, visit edge (\codesm{0}/\codesm{199}) via \codesm{via[0]}, reverse, keep direction. \\
-        \textbf{C-LOOK} & Nearest ahead; if none, jump to lowest (up) or highest (down). Jump counts; \codesm{via[]} empty. \\
+        \textcolor{white}{\textbf{Rule}} \\
+        \textbf{FCFS} & The oldest request. \\
+        \textbf{SSTF} & The nearest request. \\
+        \textbf{SCAN} & Go to the disk edge, then turn back. \\
+        \textbf{C-LOOK} & Go to the last request, then jump back. \\
       \end{tabularx}}
     \end{column}
   \end{columns}
 
-  \vspace{0.34cm}
+  \vspace{0.40cm}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.485\textwidth}
-      \vinunicard{1.65cm}{Second-Chance Rule}{%
-        New pages start referenced so they are not evicted immediately; if all bits are 1, one sweep clears them and Clock falls back to FIFO.%
+      \vinunicard{1.45cm}{Shared Frames}{%
+        All processes share the frames. A page that is still loading is never evicted.%
       }
     \end{column}
     \begin{column}{0.485\textwidth}
-      \vinunicard{1.65cm}{Busy-Disk Semantics}{%
-        Requests arriving mid-seek wait until the active request finishes---no mid-flight preemption (verified by \codesm{cp2\_disk\_busy.txt}: SSTF 50 vs.\ FCFS 75).%
+      \vinunicard{1.45cm}{One Request at a Time}{%
+        New requests wait until the disk finishes the current one.%
       }
     \end{column}
   \end{columns}
@@ -413,45 +408,38 @@
 % =========================================================================
 % SLIDE 6: VALIDATION & METHODOLOGY
 % =========================================================================
-\begin{frame}{Validation \& Experimental Methodology}
+\begin{frame}{How We Tested It}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.56\textwidth}
-      {\small\textcolor{vinNavy}{\textbf{Textbook \& Hand-Computed Checks (\code{tests/run.sh})}}}\\[5pt]
-      {\scriptsize\renewcommand{\arraystretch}{1.26}%
+      {\small\textcolor{vinNavy}{\textbf{Compared With the Textbook and Our Hand Results}}}\\[5pt]
+      {\footnotesize\renewcommand{\arraystretch}{1.35}%
       \rowcolors{2}{vinRowAlt}{white}
-      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.38cm}@{}}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.1cm}@{}}
         \rowcolor{vinBlue}
-        \textcolor{white}{\textbf{Module}} &
-        \textcolor{white}{\textbf{Workload / Reference}} &
+        \textcolor{white}{\textbf{Part}} &
+        \textcolor{white}{\textbf{Compared with}} &
         \textcolor{white}{\textbf{Result}} \\
-        \textbf{CPU Sched.} & \codesm{cp1\_hand.txt} (6 policies) + 8 MLFQ edge cases & Exact W/R/T \& Gantt \\
-        \textbf{Deadlock} & \codesm{deadlock.txt} + multi-instance safe/unsafe & Sorted PIDs once \\
-        \textbf{Paging} & Sec.\,10.4 (15/12) \& \codesm{cp2\_clock.txt} (9/8/7) & All match \\
-        \textbf{Disk} & Sec.\,11.2 (640/236/236/322), up/down, busy (50/75) & All 6 + busy match \\
-        \textbf{Theme 8} & \codesm{deadlock}, \codesm{recover\_prio}, Sec.\,8.6.2 & \textbf{17 checks PASS} \\
-        \textbf{Belady} & \codesm{1,2,3,4,1,2,5,1,2,3,4,5}, 3 vs.\ 4 frames & \textbf{9$\to$10 / 10$\to$8 / 9$\to$10} \\
+        \textbf{CPU} & Schedules computed by hand & Match \\
+        \textbf{Deadlock} & Deadlocked and safe cases & Match \\
+        \textbf{Paging} & Textbook Sec.\,10.4, our Clock case & Match \\
+        \textbf{Disk} & Textbook Sec.\,11.2, busy-disk case & Match \\
+        \textbf{Recovery} & Three workloads traced by hand & Match \\
       \end{tabularx}}
-      \vspace{0.18cm}
+      \vspace{0.30cm}
 
       \noindent\begin{tikzpicture}[baseline=(current bounding box.north)]
-        \node[fill=vinOkBg,draw=vinOkFg!45,rounded corners=3pt,inner xsep=6.5pt,inner ysep=4.5pt,text width=\dimexpr\linewidth-14.2pt\relax,align=left,anchor=north west] {%
-          {\scriptsize\textcolor{vinOkFg}{\textbf{Test suite: 76 passed, 0 skipped, 0 failed}} \textcolor{vinMuted}{(59 core + 17 Theme\,8)}}\\[1pt]
-          {\scriptsize\textcolor{vinMuted}{Plus 1,152 no-change runs \& 3,200 random recovery runs (0 errors).}}%
+        \node[fill=vinOkBg,draw=vinOkFg!45,rounded corners=3pt,inner xsep=6.5pt,inner ysep=5.5pt,text width=\dimexpr\linewidth-14.2pt\relax,align=left,anchor=north west] {%
+          {\footnotesize\textcolor{vinOkFg}{\textbf{76 checks passed, 0 failed}} \textcolor{vinMuted}{(59 core, 17 recovery)}}%
         };
       \end{tikzpicture}
     \end{column}
 
     \begin{column}{0.41\textwidth}
-      \vinunicard{5.75cm}{Reproducible Experiment Pipeline}{%
-        \begin{itemize}\setlength{\itemsep}{3pt}
-          \item \textbf{Generator (\codesm{gen\_workload.py}):}
-            stdlib Python\,3; single \code{Random(seed)} gives byte-identical files (\code{cmp} verified; 100/100 seeds finish under LRU+SCAN).
-          \item \textbf{Workload knobs:}
-            hot-set locality (\codesm{-{}-hot-pages}, \codesm{-{}-locality}) and \code{random}/\code{local} disk patterns.
-          \item \textbf{Runner (\codesm{exp/run\_exp.py}):}
-            sweeps grids over \textbf{10--30 seeds} into committed CSVs.
-          \item \textbf{Single source of truth:}
-            all plots and numbers across slides and report come from committed CSVs.
+      \vinunicard{4.60cm}{How We Ran the Experiments}{%
+        \begin{itemize}\setlength{\itemsep}{7pt}
+          \item \textbf{Random workloads from a seed:} the same seed gives the same file, so every run can be repeated.
+          \item \textbf{10 to 30 seeds} for each setting. We report the average.
+          \item \textbf{Results go to CSV files,} and the plots are drawn from them.
         \end{itemize}%
       }
     \end{column}
@@ -461,57 +449,45 @@
 % =========================================================================
 % SLIDE 7: THEME 8 - DEADLOCK RECOVERY
 % =========================================================================
-\begin{frame}{Theme 8: Deadlock Recovery (\code{-{}-recover})}
+\begin{frame}{Our Theme: Deadlock Recovery (\code{-{}-recover})}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.46\textwidth}
-      {\small\textcolor{vinNavy}{\textbf{Opt-In Recovery Loop (\code{src/sync.c})}}}\\[2pt]
-      {\scriptsize
-      \begin{itemize}\setlength{\itemsep}{1.5pt}
-        \item \textbf{CLI:} \codesm{-{}-recover min-cpu|lowest-prio} (off by default $\Rightarrow$ 0 change to 59 baseline checks).
-        \item \textbf{Inside \codesm{deadlock\_check()} every $k$ ticks:}
-          \begin{enumerate}\scriptsize\setlength{\itemsep}{0.5pt}
-            \item Detect deadlocked set (Sec.\,8.6.2) \& log \codesm{DEADLOCK}.
-            \item Pick victim \& log \codesm{RECOVER} (victim, \codesm{lost\_cpu}).
-            \item \codesm{kernel\_abort(victim)} frees resources \& wakes waiters.
-            \item Repeat in the same tick until deadlock-free.
-          \end{enumerate}
-        \item \textbf{Summary:} \codesm{recoveries}, \codesm{lost\_cpu}, \codesm{first\_deadlock}.
-      \end{itemize}}
-      \vspace{0.18cm}
+      \vinunicard{2.75cm}{Every $k$ Ticks}{%
+        \begin{enumerate}\footnotesize\setlength{\itemsep}{3pt}
+          \item Find the deadlocked processes.
+          \item Abort one victim.
+          \item Give its resources to the others.
+          \item Check again, until no deadlock is left.
+        \end{enumerate}%
+      }
+      \vspace{0.26cm}
 
-      \vinunicardsm{1.62cm}{Victim Policies \& Anti-Repeat Guard}{%
-        \textbf{\codesm{min-cpu}:} smallest \codesm{cpu\_time} (least lost work).\\
-        \textbf{\codesm{lowest-prio}:} largest priority number (lowest prio).\\
-        \textbf{Ties:} smaller \codesm{cpu\_time}, then larger \codesm{pid}.\\
-        \textbf{Guard:} permanent abort---never picked twice.%
+      \vinunicard{2.05cm}{Who Is the Victim?}{%
+        \textbf{\code{min-cpu}:} used the least CPU time.\\[2pt]
+        \textbf{\code{lowest-prio}:} has the lowest priority.\\[2pt]
+        \textbf{Tie:} less CPU time, then larger pid.%
       }
     \end{column}
 
     \begin{column}{0.51\textwidth}
-      {\small\textcolor{vinNavy}{\textbf{Verified Hand-Traced Checks}}} {\scriptsize\textcolor{vinOkFg}{\textbf{(17/17 PASS)}}}\\[5pt]
-      {\scriptsize\renewcommand{\arraystretch}{1.36}%
+      {\small\textcolor{vinNavy}{\textbf{Example: A Used 5 Ticks, B Used 4}}}\\[5pt]
+      {\footnotesize\renewcommand{\arraystretch}{1.40}%
       \rowcolors{2}{vinRowAlt}{white}
-      \begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X c c@{}}
+      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X l c c@{}}
         \rowcolor{vinBlue}
-        \textcolor{white}{\textbf{Workload}} &
+        \textcolor{white}{\textbf{Priorities}} &
         \textcolor{white}{\textbf{Policy}} &
-        \textcolor{white}{\textbf{Victim (reason)}} &
-        \textcolor{white}{\textbf{Lost}} &
-        \textcolor{white}{\textbf{Done}} \\
-        \codesm{deadlock.txt} & \codesm{min-cpu} & B (pid\,2, cpu 4$<$5) & 4 & 2/3 \\
-        {\tiny (t=15, p=5/5)} & \codesm{lowest-prio} & B (pid\,2, tie cpu 4) & 4 & 2/3 \\
-        \codesm{recover\_prio} & \codesm{min-cpu} & B (pid\,2, cpu 4$<$5) & 4 & 2/3 \\
-        {\tiny (A p=9, B p=1)} & \codesm{lowest-prio} & A (pid\,1, prio 9$>$1) & 5 & 2/3 \\
-        \codesm{recover\_tb} & \codesm{min-cpu} & P4 (pid\,5, cpu 1) & 1 & 4/5 \\
-        {\tiny (Sec.\,8.6.2, t=10)} & \codesm{lowest-prio} & P2 (pid\,3, prio 8) & 3 & 4/5 \\
+        \textcolor{white}{\textbf{Victim}} &
+        \textcolor{white}{\textbf{CPU lost}} \\
+        A and B equal & \code{min-cpu} & B & 4 \\
+        A and B equal & \code{lowest-prio} & B (tie) & 4 \\
+        A low, B high & \code{min-cpu} & B & 4 \\
+        A low, B high & \code{lowest-prio} & \textbf{A} & \textbf{5} \\
       \end{tabularx}}
-      \vspace{0.26cm}
+      \vspace{0.34cm}
 
-      \vinunicardsm{1.75cm}{Verification \& Sec.\,8.6.2 Modeling (\codesm{A=7, B=2, C=6})}{%
-        \begin{itemize}\setlength{\itemsep}{2pt}
-          \item \textbf{Stress checks:} 1,152 runs without \codesm{-{}-recover} (0 diffs); 3,200 random runs (6,616 recoveries, 0 errors).
-          \item \textbf{Sec.\,8.6.2:} deadlocked \codesm{t=10} PIDs \codesm{2 3 4 5}; \codesm{P1} splits \codesm{Request=(2,0,2)} into sequential \codesm{acquire A 2}, \codesm{acquire C 2}.
-        \end{itemize}%
+      \vinunicard{1.75cm}{Checked by Hand}{%
+        We traced three workloads by hand, including the textbook example (Sec.\,8.6.2). ossim gives the same victims. Without \code{-{}-recover}, nothing changes.%
       }
     \end{column}
   \end{columns}
@@ -520,10 +496,10 @@
 % =========================================================================
 % SLIDE 8: EXPERIMENT 1 - SCHEDULERS VS I/O
 % =========================================================================
-\begin{frame}{Experiment 1: CPU Schedulers vs.\ I/O Intensity}
+\begin{frame}{Experiment 1: What Happens When Processes Do More I/O?}
   \vspace{-0.18cm}
   \accentbannertight{%
-    \textbf{Setup:} 8 procs, \codesm{-{}-disk-prob 0}, $p \in \{0, 0.25, 0.5, 0.75, 1\}$, \textbf{20 seeds}/pt, $q=4$, \codesm{-{}-no-paging} (\textbf{600/600} runs; \codesm{io\_sched.csv}). Shaded = min--max; gray = other 5.%
+    \textbf{Setup:} 8 processes, 20 random workloads per point, $q=4$, no paging. $p$ is the chance of I/O between CPU bursts. Shaded: lowest to highest result.%
   }
 
   \vspace{0.08cm}
@@ -534,17 +510,17 @@
 
   \vspace{0.08cm}
   \accentbannertight{%
-    \textcolor{vinNavy}{\textbf{Finding:}} \textbf{MLFQ} gives the lowest response time across all $p$ (9.9 $\to$ 8.2 ticks). As I/O increases, \textbf{FCFS} yields on every \codesm{io} op---cutting response (48.0 $\to$ 14.0) while raising waiting (48.0 $\to$ 74.4, matching RR/MLFQ)---whereas \textbf{SJF/SRTF/PRIO} keep waiting \textbf{$\sim$33\% lower} (49.7--50.7).%
+    \textcolor{vinNavy}{\textbf{Finding:}} \textbf{MLFQ} always responds fastest (about 8 to 10 ticks). With more I/O, \textbf{FCFS} responds faster (48 $\to$ 14) but waits longer (48 $\to$ 74). At $p=1$, \textbf{SJF, SRTF and PRIO} wait about one third less than the others.%
   }
 \end{frame}
 
 % =========================================================================
 % SLIDE 9: EXPERIMENT 2 - FRAMES, THRASHING & BELADY
 % =========================================================================
-\begin{frame}{Experiment 2: Frames, Thrashing \& Belady's Anomaly}
+\begin{frame}{Experiment 2: What Happens With Too Few Frames?}
   \vspace{-0.20cm}
   \accentbannertight{%
-    \textbf{Setup:} 4 procs, 16 pages (4 hot, loc.\ 0.8), bursts 40--80, \textbf{10 seeds}; \codesm{-{}-frames $\in$ \{4..64\}}; \codesm{FIFO}, \codesm{LRU}, \codesm{Clock} (\codesm{paging.csv}).%
+    \textbf{Setup:} 4 processes with 16 pages each. Each uses 4 ``hot'' pages most of the time. 10 random workloads, 4 to 64 frames.%
   }
 
   \vspace{0.06cm}
@@ -560,30 +536,30 @@
       \rowcolors{2}{vinRowAlt}{white}
       \begin{tabularx}{\linewidth}{@{}l c c >{\raggedright\arraybackslash}X@{}}
         \rowcolor{vinBlue}
-        \textcolor{white}{\textbf{Belady String}} &
+        \textcolor{white}{\textbf{Belady string}} &
         \textcolor{white}{\textbf{3 frames}} &
         \textcolor{white}{\textbf{4 frames}} &
-        \textcolor{white}{\textbf{Behavior}} \\
-        \textbf{FIFO}  & 9  & 10 & Anomaly (+1 fault) \\
-        \textbf{LRU}   & 10 & 8  & Stack alg.\ (no anomaly) \\
-        \textbf{Clock} & 9  & 10 & Anomaly (+1 fault) \\
+        \textcolor{white}{\textbf{With one more frame}} \\
+        \textbf{FIFO}  & 9  & 10 & More faults (anomaly) \\
+        \textbf{LRU}   & 10 & 8  & Fewer faults \\
+        \textbf{Clock} & 9  & 10 & More faults (anomaly) \\
       \end{tabularx}}
     \end{column}
     \begin{column}{0.47\textwidth}
-      \vinunicardsm{1.48cm}{Thrashing \& Policy Findings}{%
-        {\linespread{0.96}\selectfont CPU use collapses as frames shrink towards the 16-page hot set: \textbf{LRU} 76.6\% at 32 frames, 41.0\% at 16, 16.0\% at 4. At 24f, \textbf{LRU} (158.6) \& \textbf{Clock} (170.1) cut faults 23--28\% vs.\ \textbf{FIFO} (220.1).\par}%
+      \vinunicardsm{1.48cm}{Finding: Thrashing}{%
+        CPU use with LRU: \textbf{77\%} at 32 frames, \textbf{41\%} at 16, \textbf{16\%} at 4. At 24 frames, LRU has 28\% fewer faults than FIFO, and Clock 23\% fewer.%
       }
     \end{column}
   \end{columns}
 \end{frame}
 
 % =========================================================================
-% SLIDE 10: EXPERIMENT 3 (THEME) - DETECTION INTERVAL
+% SLIDE 10: EXPERIMENT 3 (THEME)
 % =========================================================================
-\begin{frame}{Experiment 3 (Theme): Detection Interval \& Victim Policy}
+\begin{frame}{Experiment 3: How Often Should We Check for Deadlock?}
   \vspace{-0.16cm}
   \accentbannertight{%
-    \textbf{Setup:} \codesm{gen\_deadlock.py} (12 procs, 6 resources, 30 seeds, \textbf{360 runs}); $k \in \{1,5,10,20,40,80\}$; \codesm{RR q=2} (\codesm{theme.csv}).%
+    \textbf{Setup:} 12 processes share 6 resources. 30 random workloads, a check every 1 to 80 ticks, both victim policies.%
   }
 
   \vspace{0.08cm}
@@ -596,32 +572,33 @@
       \rowcolors{2}{vinRowAlt}{white}
       \begin{tabularx}{\linewidth}{@{}l*{6}{>{\centering\arraybackslash}X}@{}}
         \rowcolor{vinBlue}
-        \textcolor{white}{\textbf{Interval $k$}} &
+        \textcolor{white}{\textbf{Check every (ticks)}} &
         \textcolor{white}{\textbf{1}} &
         \textcolor{white}{\textbf{5}} &
         \textcolor{white}{\textbf{10}} &
         \textcolor{white}{\textbf{20}} &
         \textcolor{white}{\textbf{40}} &
         \textcolor{white}{\textbf{80}} \\
-        \textbf{Checks (\codesm{min-cpu})} & 413 & 83 & 43 & 22 & 12 & 7.6 \\
-        \textbf{1st unnoticed (t)} & 0 & 1.9 & 3.9 & 8.6 & 19.2 & 43.2 \\
-      \end{tabularx}}
+        \textbf{Number of checks} & 413 & 83 & 43 & 22 & 12 & 8 \\
+        \textbf{CPU use (\%)} & 99 & 98 & 96 & 92 & 82 & 64 \\
+      \end{tabularx}}\\[2pt]
+      {\tiny\textcolor{vinMuted}{Averages for \codesm{min-cpu}.}}
     \end{column}
     \begin{column}{0.46\textwidth}
-      \vinunicardsm{1.45cm}{Finding (30-seed means)}{%
-        \textbf{Interval:} \codesm{min-cpu} util drops 99.1\% $\to$ 64.1\% ($k=10$ cuts checks 10$\times$ for $\sim$3\,pts). \textbf{Policy:} lost CPU stays flat at 112--115 ($\sim$28\%) vs.\ 152--164 ($\sim$36\%) for \codesm{lowest-prio}.%
+      \vinunicardsm{1.45cm}{Finding}{%
+        \textbf{Every 10 ticks} needs 10 times fewer checks and costs only 3 points of CPU use. \textbf{\codesm{min-cpu}} loses about 28\% of the CPU work, \textbf{\codesm{lowest-prio}} about 36\%.%
       }
     \end{column}
   \end{columns}
 \end{frame}
 
 % =========================================================================
-% SLIDE 11: LIVE DEMO (REAL WEB UI SCREENSHOT + TERMINAL BACKUP)
+% SLIDE 11: LIVE DEMO
 % =========================================================================
-\begin{frame}{Live Demo: Deadlock Recovery in Action}
+\begin{frame}{Live Demo: Breaking a Deadlock}
   \vspace{-0.06cm}
   \accentbannertight{%
-    \textbf{Demo:} \codesm{ossim/ui/index.html} (offline) --- \codesm{deadlock.txt} (\codesm{-{}-sched rr -{}-quantum 2 -{}-deadlock-every 5 -{}-recover min-cpu})%
+    \codesm{./ossim workloads/deadlock.txt -{}-sched rr -{}-quantum 2 -{}-no-paging -{}-deadlock-every 5 -{}-recover min-cpu}%
   }
 
   \vspace{0.34cm}
@@ -635,15 +612,15 @@
     \end{column}
 
     \begin{column}{0.41\textwidth}
-      \vinunicardsm{2.22cm}{Offline Web UI}{%
-        \begin{itemize}\setlength{\itemsep}{1.2pt}
-          \item Single offline HTML page (\codesm{ossim/ui/}); zero simulator edits.
-          \item Timeline, red RAG deadlock cycle, trace, frames \& disk path.
-          \item 7 built-in runs; \textbf{0 diffs} in 1,296 runs (5.2M tick states).
+      \vinunicard{2.10cm}{Our Web Viewer}{%
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Replays a recorded run.
+          \item Red shows the deadlock.
+          \item Works offline, 7 sample runs.
         \end{itemize}%
       }
 
-      \vspace{0.10cm}
+      \vspace{0.14cm}
       \noindent\begin{tikzpicture}[baseline=(current bounding box.north)]
         \node[
           fill=vinText,
@@ -651,25 +628,20 @@
           line width=0.7pt,
           rounded corners=4pt,
           inner xsep=6pt,
-          inner ysep=4pt,
+          inner ysep=5pt,
           text width=\dimexpr\linewidth-13.4pt\relax,
-          minimum height=2.28cm,
           align=left,
           anchor=north west,
           text=white
         ] {%
-          {\scriptsize\textcolor{vinBorder}{\textbf{Terminal Policy Contrast}}}\\[2pt]
+          {\scriptsize\textcolor{vinBorder}{\textbf{Same deadlock, two victims}}}\\[3pt]
           {\tiny\ttfamily
-          \textcolor{vinBorder}{\# deadlock.txt (-{}-recover min-cpu)}\\
+          \textcolor{vinBorder}{\# deadlock.txt, min-cpu}\\
           \textcolor{vinBrightRed!55!white}{DEADLOCK t=15 pids: 1 2}\\
-          \textcolor{vinOkBg}{RECOVER t=15 victim=2 lost\_cpu=4}\\
-          finished=2/3 aborted=1 ticks=18\\
-          recoveries=1 lost\_cpu=4 first\_deadlock=15\\[4pt]
-          \textcolor{vinBorder}{\# recover\_prio.txt (-{}-recover lowest-prio)}\\
+          \textcolor{vinOkBg}{RECOVER t=15 victim=2 ... lost\_cpu=4}\\[4pt]
+          \textcolor{vinBorder}{\# recover\_prio.txt, lowest-prio}\\
           \textcolor{vinBrightRed!55!white}{DEADLOCK t=15 pids: 1 2}\\
-          \textcolor{vinOkBg}{RECOVER t=15 victim=1 lost\_cpu=5}\\
-          finished=2/3 aborted=1 avg\_waiting=8.00\\
-          recoveries=1 lost\_cpu=5 first\_deadlock=15}%
+          \textcolor{vinOkBg}{RECOVER t=15 victim=1 ... lost\_cpu=5}}%
         };
       \end{tikzpicture}
     \end{column}
@@ -679,26 +651,26 @@
 % =========================================================================
 % SLIDE 12: CONCLUSIONS & LIMITATIONS
 % =========================================================================
-\begin{frame}{Conclusions \& Known Limitations}
+\begin{frame}{Conclusions \& Limitations}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.485\textwidth}
-      \vinunicard{6.15cm}{Key Conclusions}{%
-        \begin{itemize}\setlength{\itemsep}{3pt}
-          \item \textbf{Verified core:} 6 CPU schedulers, multi-instance detection, 3 paging policies, and 4 disk schedulers pass every check (\textbf{76 passed, 0 failed}).
-          \item \textbf{Clean Theme\,8:} \codesm{-{}-recover} breaks deadlocks via \code{min-cpu} or \code{lowest-prio}; 0 change when off (1,152 regression + 3,200 random runs).
-          \item \textbf{OS insights:} multi-seed CSVs show I/O-driven FCFS reversal, thrashing near the 16-page hot set, Belady's anomaly, and interval tradeoffs.
-          \item \textbf{Interactive viewer:} offline Web UI displays deadlocks, RAG cycles, paging, and disk paths with no server.
+      \vinunicard{5.40cm}{What We Learned}{%
+        \begin{itemize}\setlength{\itemsep}{7pt}
+          \item \textbf{It works:} all 76 checks pass.
+          \item \textbf{Scheduling:} MLFQ gives the fastest response.
+          \item \textbf{Paging:} too few frames cause thrashing. More frames can even mean more faults with FIFO and Clock.
+          \item \textbf{Deadlock:} checking too rarely wastes CPU time, and \code{min-cpu} loses less work.
         \end{itemize}%
       }
     \end{column}
 
     \begin{column}{0.485\textwidth}
-      \vinunicard{6.15cm}{Known Limitations}{%
-        \begin{itemize}\setlength{\itemsep}{3pt}
-          \item \textbf{Global paging only:} no per-process frame allocation or working-set windowing.
-          \item \textbf{Multi-instance FIFO queues:} strict FIFO waiter ordering can hang without Sec.\,8.6.2 flagging deadlock (285/1,600 random multi-instance runs; single-instance: 1,600/1,600 ok).
-          \item \textbf{Detection \& scheduling scope:} detection covers named resources only (not semaphores); \code{PRIO} lacks aging; \code{SJF}/\code{SRTF} use exact bursts.
-          \item \textbf{Termination-only recovery:} victims abort permanently (no rollback or preemption).
+      \vinunicard{5.40cm}{Limitations}{%
+        \begin{itemize}\setlength{\itemsep}{7pt}
+          \item \textbf{Paging:} no fixed share of frames for each process.
+          \item \textbf{Resource queues:} first come, first served. A large request can block a smaller one behind it, and our detector does not report this.
+          \item \textbf{Semaphores:} deadlocks on them are not detected.
+          \item \textbf{Victims} are aborted, not rolled back.
         \end{itemize}%
       }
     \end{column}
