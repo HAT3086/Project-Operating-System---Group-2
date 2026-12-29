@@ -1,33 +1,23 @@
-# Overleaf Setup & Post-Freeze Checklist (`reporting/final_slides/`)
+# Overleaf Setup & Remaining Freeze Checklist (`reporting/final_slides/`)
 
 This folder is **self-contained** and compiles directly on Overleaf using **`pdfLaTeX`**.
 
 ## Files to Upload to Overleaf
 Preserve the directory structure when uploading (or zip the folder contents):
 - `Group02_Final_Slides.tex` — main 13-slide Beamer deck (VinUniversity COMP 2040 lecture template)
-- `assets/vinuni_title_bg.jpg` — official VinUni campus + logo title background (from Lecture 6 `.pptx`)
-- `plots/io_waiting.pdf` — Experiment 1 waiting-time plot (2×3 small multiples, from `ossim/exp/io_sched.csv`)
-- `plots/io_response.pdf` — Experiment 1 response-time plot (2×3 small multiples, from `ossim/exp/io_sched.csv`)
-
-*(Supporting docs not needed by Overleaf: `SPEAKER_NOTES_AND_QA.md`, `README_OVERLEAF.md`.)*
+- `Group02_Final_Slides.pdf` — compiled 13-slide final presentation PDF (ready for Canvas submission)
+- `assets/vinuni_title_bg.jpg` — official VinUni campus + logo title background
+- `assets/webui_deadlock.png` — real Web UI screenshot of `ossim/ui/index.html` (`Deadlock, recovered` at tick 15)
+- `plots/io_waiting.pdf` — Experiment 1 waiting-time plot (`ossim/exp/io_sched.csv`)
+- `plots/io_response.pdf` — Experiment 1 response-time plot (`ossim/exp/io_sched.csv`)
+- `plots/paging_faults.pdf` — Experiment 2 faults vs. frames plot (`ossim/exp/paging.csv`)
+- `plots/paging_util.pdf` — Experiment 2 CPU utilization vs. frames plot (`ossim/exp/paging.csv`)
+- `plots/theme.pdf` — Experiment 3 (Theme) utilization & lost CPU figure (`ossim/exp/theme.pdf`)
 
 ## Overleaf Compile Settings
 - **Compiler:** `pdfLaTeX`
 - **Main document:** `Group02_Final_Slides.tex`
-- **TeX Live version:** default modern TeX Live (uses only standard packages: `carlito`, `inconsolata`, `tikz`, `booktabs`, `tabularx`, `array`, `graphicx`, `amsmath`, `beamer`)
 - **Output:** Export PDF for Canvas upload (deadline: **Dec 29, 2026 at 23:59**; group target **22:30**).
 
-## Post-Freeze Placeholders (`% TODO-FREEZE:`)
-Search `Group02_Final_Slides.tex` for `% TODO-FREEZE:` after the **Tuesday 17:00** code/experiment freeze:
-
-1. **Slide 6 (Validation):** Update `[TBD]` for Theme 8 & Belady checks and update the `make test` pass count badge from the frozen `main` commit.
-2. **Slide 9 (Experiment 2 — Huy):**
-   - Upload `paging_faults.pdf` and `paging_util.pdf` to `plots/` and replace both `\placeholderbox` blocks with `\includegraphics[width=\linewidth]{...}`.
-   - Fill Clock's 3-frame / 4-frame Belady fault counts and thrashing frame threshold takeaway.
-3. **Slide 10 (Experiment 3 — Giang):**
-   - Upload `recover_util.pdf` and `recover_lost_cpu.pdf` to `plots/` and replace both `\placeholderbox` blocks with `\includegraphics[width=\linewidth]{...}`.
-   - Fill the `Checks (ticks/k)` table row from Giang's committed CSV.
-4. **Slide 11 (Live Demo — Giang):**
-   - Upload 2 fallback screenshots (Web UI/terminal summary + `DEADLOCK`/`RECOVER` trace) into `assets/` and replace both `\placeholderbox` blocks.
-5. **Slide 12 (Work Split — Huy/All):**
-   - Fill exact commit counts from `git shortlog -sne` on the frozen `main` commit.
+## Final Build Status
+Compiled on Overleaf with `pdfLaTeX` (**0 Errors, 0 Warnings, 0 Info**, 13 pages). All three experiments (`io_sched.csv`, `paging.csv`, `theme.csv`), Belady results (`FIFO 9->10`, `LRU 10->8`, `Clock 9->10`), Web UI tick-15 screenshot, and test count (**76 passed, 0 skipped, 0 failed**) are finalized.
