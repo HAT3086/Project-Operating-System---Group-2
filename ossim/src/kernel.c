@@ -46,14 +46,15 @@ static int   *gantt = NULL;      /* pid for each tick, 0 idle, -1 kernel */
 static tick_t gantt_cap = 0;
 static int    finished = 0;
 static int    last_pid_on_cpu = 0;
-static bool   executing = false;  /* true while we are in execute_tick() */
+static bool   executing = false;  /* true in execute_tick() and deadlock_check() */
 static pcb_t *continuing = NULL;  /* the process whose burst just ended on the CPU */
 static queue_t frame_waiters;     /* page faults that found no frame to evict */
 static tick_t fault_start[MAX_PROCS + 1];   /* tick of the last page fault, by pid */
 
 /* When an op that just ended counts as finished. If the CPU finished it,
- * that is the end of this tick (now + 1). If an event finished it, the
- * event came at the start of the tick, so it is `now`. */
+ * that is the end of this tick (now + 1). The same goes for a process that
+ * deadlock recovery wakes, as the check comes last in the tick. If an event
+ * finished it, the event came at the start of the tick, so it is `now`. */
 static tick_t completion_time(void) { return executing ? now + 1 : now; }
 
 int gantt_pid_at(tick_t t) { return (t >= 0 && t < gantt_cap) ? gantt[t] : 0; }
@@ -315,8 +316,11 @@ void kernel_run(void)
         execute_tick();
         disk_kick();          /* requests made during this tick */
 
-        if (cfg.deadlock_interval > 0 && now > 0 && now % cfg.deadlock_interval == 0)
+        if (cfg.deadlock_interval > 0 && now > 0 && now % cfg.deadlock_interval == 0) {
+            executing = true;
             deadlock_check();
+            executing = false;
+        }
         now++;
     }
     if (finished < nprocs)

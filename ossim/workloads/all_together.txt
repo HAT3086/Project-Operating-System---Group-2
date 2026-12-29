@@ -1,0 +1,45 @@
+# Every part of ossim in one short run:
+#   - editor and compiler take R1 and R2 in opposite order, so they can deadlock
+#   - logger keeps the semaphore during a disk write, so browser has to wait
+#   - the four processes have 14 pages in total, more than the frames in the demo
+# Used by the web page (ui/make_samples.py).
+semaphore log 1
+resource R1 1
+resource R2 1
+
+process editor arrive=0 prio=2 pages=4
+    acquire R1
+    cpu 4 refs=0,0,1,1
+    acquire R2
+    cpu 3 refs=2,2,3
+    release R2
+    release R1
+    cpu 2 refs=0,0
+end
+
+process compiler arrive=1 prio=3 pages=4
+    acquire R2
+    cpu 5 refs=0,0,0,1,1
+    acquire R1
+    cpu 3 refs=2,2,3
+    release R1
+    release R2
+end
+
+process logger arrive=2 prio=4 pages=3
+    wait log
+    cpu 3 refs=0,0,1
+    disk 150
+    cpu 2 refs=1,1
+    signal log
+    cpu 9 refs=0,0,0,1,1,1,2,2,2
+end
+
+process browser arrive=3 prio=1 pages=3
+    cpu 2 refs=0,0
+    wait log
+    cpu 2 refs=1,1
+    signal log
+    io 5
+    cpu 3 refs=2,2,2
+end
