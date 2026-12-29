@@ -41,6 +41,11 @@ SAMPLES = [
      "The textbook queue with the head at 53, moving down. It goes on to cylinder 0 before it "
      "turns: 53 + 183 = 236.",
      "workloads/disk_textbook.txt --no-paging --head 53 --direction down --disk scan"),
+    ("together", "All together",
+     "Every part in one run: MLFQ, LRU paging with 5 frames, the disk, a semaphore, and a "
+     "deadlock with recovery. browser waits for the semaphore that logger keeps during its disk write.",
+     "workloads/all_together.txt --sched mlfq --quantum 2 --frames 5 --replace lru --disk sstf "
+     "--seek-speed 40 --head 53 --deadlock-every 8 --recover min-cpu"),
 ]
 
 

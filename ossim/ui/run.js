@@ -2,7 +2,8 @@
  * run.js: turns the text that ossim prints into data the page can draw.
  *
  * Needs a run made with --trace. The per-process table and the summary come
- * from the normal report. Nothing here decides anything about scheduling or
+ * from the normal report. ossim does not print the priorities, so they are
+ * only known when the workload file follows the output. Nothing here decides anything about scheduling or
  * recovery: it only reads what ossim did.
  *
  * "During tick t" means after the events at the start of the tick and before
@@ -21,7 +22,7 @@ function parseRun(text) {
     faults: [], disk: [], flags: [], resources: [], usesResources: false,
   };
   const byPid = new Map();
-  let section = "", csv = null, tick = -1, atEnd = false;
+  let section = "", csv = null, tick = -1, atEnd = false, declared = 0;
 
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\r$/, "");
@@ -48,6 +49,10 @@ function parseRun(text) {
                   turnaround: +n[3], waiting: +n[4], response: +n[5], cpu: +n[6],
                   faults: +n[7], disk: +n[8], note: (line.match(/\((\w+)\)$/) || [])[1] || "" };
       run.procs.push(p); byPid.set(p.pid, p);
+    } else if ((m = line.match(/^\s*process\s+(\S+)([^#]*)/))) {
+      // The workload file: pids count up from 1, and the default priority is 5.
+      const p = byPid.get(++declared), prio = m[2].match(/\bprio=(-?\d+)/);
+      if (p && p.name === m[1]) p.prio = prio ? +prio[1] : 5;
     } else if (section === "summary") {
       for (const [, k, v] of line.matchAll(/(\w+)=([\d./]+)/g)) run.summary[k] = v;
     } else if (section === "csv" && /^\d+,/.test(line)) {
@@ -68,7 +73,11 @@ function readEvents(run) {
   const points = new Map(run.procs.map(p => [p.pid, [{ from: 0, state: "new", why: "" }]]));
   const last = pid => points.get(pid)[points.get(pid).length - 1];
   const put = (pid, from, state, why) => points.get(pid).push({ from, state, why });
-  const why = (pid, from, text) => { if (last(pid).state === "blocked") put(pid, from, "blocked", text); };
+  // ossim prints why a process waits just before or just after it blocks.
+  const early = new Map();                     // pid -> the reason, when it came first
+  const why = (pid, from, text) => {
+    if (last(pid).state === "blocked") put(pid, from, "blocked", text); else early.set(pid, text);
+  };
 
   const res = new Map();                       // name -> {total, held: Map, queue: [[pid, n]]}
   const resource = name => {
@@ -88,13 +97,17 @@ function readEvents(run) {
 
   const frames = [];                           // what each frame holds: {pid, page}
   let head = run.config.head;
+  const mlfq = run.config.sched === "mlfq";
+  for (const p of run.procs) p.levels = mlfq ? [{ from: 0, level: 0 }] : [];
 
   for (const { t, msg, from } of run.events) {
     let m;
     if ((m = msg.match(/^P(\d+) \(.*\) \w+ -> (\w+)$/))) {
       const pid = +m[1];
       const state = { READY: "ready", RUNNING: "running", WAITING: "blocked", TERMINATED: "done" }[m[2]];
-      put(pid, from, state, state === "blocked" && last(pid).state === "kernel" ? last(pid).why : "");
+      const known = last(pid).state === "kernel" ? last(pid).why : early.get(pid) || "";
+      put(pid, from, state, state === "blocked" ? known : "");
+      early.delete(pid);
       if (state === "done") for (const i in frames) if (frames[i] && frames[i].pid === pid) frames[i] = null;
     } else if ((m = msg.match(/^P(\d+) page (\d+) FAULT: (.*)$/))) {
       const pid = +m[1], page = +m[2];
@@ -132,6 +145,10 @@ function readEvents(run) {
                 : head + cyl === move ? 0 : 2 * edge - head - cyl === move ? edge : null;
       run.disk.push({ t, pid: +m[1], from: head, cyl, move, via, done: +m[4] });
       head = cyl;
+    } else if ((m = msg.match(/^MLFQ P(\d+) exhausted quantum, level (\d)/))) {
+      run.byPid.get(+m[1]).levels.push({ from, level: +m[2] });
+    } else if (msg.startsWith("MLFQ boost")) {
+      for (const p of run.procs) p.levels.push({ from, level: 0 });
     } else if ((m = msg.match(/^DEADLOCK t=\d+ pids: (.*)$/))) {
       run.flags.push({ t, kind: "deadlock", pids: m[1].split(" ").map(Number) });
     } else if ((m = msg.match(/^RECOVER t=\d+ victim=(\d+) policy=(\S+) lost_cpu=(\d+)/))) {
