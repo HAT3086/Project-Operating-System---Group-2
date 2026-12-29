@@ -88,15 +88,9 @@ bool res_acquire(pcb_t *p, resource_t *r, int n)
     return false;
 }
 
-void res_release(pcb_t *p, resource_t *r, int n)
+/* Give free instances to the waiters in FIFO order while they fit. */
+static void grant_waiters(resource_t *r)
 {
-    if (r->allocated[p->pid] < n)
-        die("P%d releases %d of '%s' but holds %d", p->pid, n, r->name, r->allocated[p->pid]);
-    r->allocated[p->pid] -= n;
-    r->available += n;
-    trace("P%d release(%s,%d) -> available %d", p->pid, r->name, n, r->available);
-
-    /* Give the instances to the waiters in FIFO order while they fit. */
     while (!q_empty(&r->waiters)) {
         pcb_t *w = q_peek(&r->waiters);
         int need = r->requested[w->pid];
@@ -110,23 +104,34 @@ void res_release(pcb_t *p, resource_t *r, int n)
     }
 }
 
+void res_release(pcb_t *p, resource_t *r, int n)
+{
+    if (r->allocated[p->pid] < n)
+        die("P%d releases %d of '%s' but holds %d", p->pid, n, r->name, r->allocated[p->pid]);
+    r->allocated[p->pid] -= n;
+    r->available += n;
+    trace("P%d release(%s,%d) -> available %d", p->pid, r->name, n, r->available);
+
+    grant_waiters(r);
+}
+
 /*
- * TODO checkpoint 1: deadlock detection.
- * The kernel calls this every cfg.deadlock_interval ticks (never if it is 0).
- * Two ways to do it, choose one:
- *   - Wait-for graph (one instance per resource): build it from
- *     resources[].waiters, requested[] and allocated[]. A cycle is a deadlock.
- *   - Detection algorithm of Sec. 8.6.2 (several instances), with
- *     Available = r->available, Allocation = r->allocated and
- *     Request = r->requested.
- * Print the deadlocked processes in exactly this format, pids from small to
- * large, because tests/run.sh looks for it:
+ * Deadlock detection (checkpoint 1) and recovery (theme 8).
+ * The kernel calls deadlock_check() every cfg.deadlock_interval ticks (never
+ * if it is 0). tests/run.sh looks for exactly this line, pids from small to
+ * large, printed once for each new deadlocked set:
  *     DEADLOCK t=<now> pids: 1 2
- * After that you can kill a victim with kernel_abort(p) (see kernel.h) or
- * only report it and let --max-ticks end the run. If you only report, print
- * each deadlock once. workloads/deadlock.txt must be detected.
+ * Without --recover that is all. With --recover one victim is aborted, which
+ * frees what it holds, and the detection runs again, until no deadlock is
+ * left. For each victim:
+ *     RECOVER t=<now> victim=<pid> policy=<name> lost_cpu=<its cpu_time>
  */
-void deadlock_check(void)
+long   recoveries = 0;
+tick_t lost_cpu = 0;
+tick_t first_deadlock = -1;
+
+/* Set deadlocked[pid] for every deadlocked process. Returns true if any. */
+static bool find_deadlock(bool deadlocked[MAX_PROCS + 1])
 {
     /* Multi-instance detection (Sec. 8.6.2). Work starts as Available.
      * A process whose Request fits Work can hypothetically finish and
@@ -135,8 +140,6 @@ void deadlock_check(void)
      * This checks named resources; semaphore dependencies are not modeled. */
     int work[MAX_RES];
     bool finish[MAX_PROCS + 1] = { false };
-    bool deadlocked[MAX_PROCS + 1] = { false };
-    static bool previous[MAX_PROCS + 1];
 
     for (int j = 0; j < nres; j++) work[j] = resources[j].available;
     for (int i = 0; i < nprocs; i++) {
@@ -164,15 +167,63 @@ void deadlock_check(void)
     } while (changed);
 
     bool any = false;
+    memset(deadlocked, 0, (MAX_PROCS + 1) * sizeof(bool));
     for (int i = 0; i < nprocs; i++) {
         int pid = procs[i].pid;
         if (!finish[pid]) { deadlocked[pid] = true; any = true; }
     }
-    if (any && memcmp(previous, deadlocked, sizeof(previous)) != 0) {
-        printf("DEADLOCK t=%ld pids:", now);
-        for (int pid = 1; pid <= MAX_PROCS; pid++)
-            if (deadlocked[pid]) printf(" %d", pid);
-        printf("\n");
+    return any;
+}
+
+/* Is a a better victim than b? lowest-prio looks at the priority first
+ * (larger number = lower priority). min-cpu, and lowest-prio on a tie, take
+ * the smaller cpu_time (less work lost), then the larger pid. */
+static bool better_victim(const pcb_t *a, const pcb_t *b)
+{
+    if (strcmp(cfg.recover, "lowest-prio") == 0 && a->priority != b->priority)
+        return a->priority > b->priority;
+    if (a->cpu_time != b->cpu_time) return a->cpu_time < b->cpu_time;
+    return a->pid > b->pid;
+}
+
+/* Abort one process of the deadlocked set. An aborted process never comes
+ * back, so the same one cannot be chosen twice. */
+static void recover_one(const bool deadlocked[MAX_PROCS + 1])
+{
+    pcb_t *victim = NULL;
+    for (int i = 0; i < nprocs; i++)
+        if (deadlocked[procs[i].pid] && (!victim || better_victim(&procs[i], victim)))
+            victim = &procs[i];
+
+    printf("RECOVER t=%ld victim=%d policy=%s lost_cpu=%ld\n",
+           now, victim->pid, cfg.recover, victim->cpu_time);
+    recoveries++;
+    lost_cpu += victim->cpu_time;
+    kernel_abort(victim);
+    /* kernel_abort() wakes the waiters of what the victim held. The victim
+     * may also have been first in the queue of a resource it did not hold,
+     * with a request too big for the free instances. Those behind it may
+     * fit now. */
+    for (int j = 0; j < nres; j++) grant_waiters(&resources[j]);
+}
+
+void deadlock_check(void)
+{
+    static bool previous[MAX_PROCS + 1];     /* the set found last time */
+    bool deadlocked[MAX_PROCS + 1];
+
+    /* Every round aborts one process, so the loop ends. */
+    for (;;) {
+        bool any = find_deadlock(deadlocked);
+        if (any && first_deadlock < 0) first_deadlock = now;
+        if (any && memcmp(previous, deadlocked, sizeof(previous)) != 0) {
+            printf("DEADLOCK t=%ld pids:", now);
+            for (int pid = 1; pid <= MAX_PROCS; pid++)
+                if (deadlocked[pid]) printf(" %d", pid);
+            printf("\n");
+        }
+        memcpy(previous, deadlocked, sizeof(previous));
+        if (!any || !cfg.recover) return;
+        recover_one(deadlocked);
     }
-    memcpy(previous, deadlocked, sizeof(previous));
 }

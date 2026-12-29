@@ -11,8 +11,8 @@
  * is what a detection algorithm needs.
  *
  * Given: semaphores and resources, waiters woken in FIFO order.
- * TODO checkpoint 1: deadlock_check(), with the wait-for graph or the
- * detection algorithm for several instances.
+ * Checkpoint 1: deadlock_check(), the detection algorithm for several
+ * instances. Theme 8: with --recover it also breaks the deadlocks it finds.
  */
 #ifndef OSSIM_SYNC_H
 #define OSSIM_SYNC_H
@@ -51,7 +51,13 @@ void sync_signal(pcb_t *p, ksem_t *s);
 bool res_acquire(pcb_t *p, resource_t *r, int n);
 void res_release(pcb_t *p, resource_t *r, int n);
 
-/* Called every cfg.deadlock_interval ticks. You write this one. */
+/* Called every cfg.deadlock_interval ticks. Prints each new deadlock. With
+ * --recover it then aborts one victim at a time until none is left. */
 void deadlock_check(void);
+
+/* For metrics.c, reported only with --recover. */
+extern long   recoveries;       /* victims aborted */
+extern tick_t lost_cpu;         /* sum of the victims' cpu_time */
+extern tick_t first_deadlock;   /* tick of the first check that found one, or -1 */
 
 #endif
