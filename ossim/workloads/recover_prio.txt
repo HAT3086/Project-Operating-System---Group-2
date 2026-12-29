@@ -1,0 +1,37 @@
+# Theme 8 hand check 2: victim policies pick different victims.
+# Copy of deadlock.txt with prio=9 for A (lower priority) and prio=1 for B
+# (higher priority), since smaller priority numbers mean higher priority.
+# Run with:
+#   ./ossim workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover min-cpu
+#   ./ossim workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover lowest-prio
+#
+# Expected at t=15 (DEADLOCK t=15 pids: 1 2; A cpu=5 prio=9, B cpu=4 prio=1):
+#   min-cpu:     RECOVER t=15 victim=2 policy=min-cpu lost_cpu=4     | finished=2/3 aborted=1 | recoveries=1 lost_cpu=4 | ticks=18
+#   lowest-prio: RECOVER t=15 victim=1 policy=lowest-prio lost_cpu=5 | finished=2/3 aborted=1 | recoveries=1 lost_cpu=5 | ticks=18
+
+resource R1 1
+resource R2 1
+
+process A arrive=0 prio=9 pages=1
+    cpu 2
+    acquire R1
+    cpu 3
+    acquire R2
+    cpu 2
+    release R2
+    release R1
+end
+
+process B arrive=1 prio=1 pages=1
+    cpu 1
+    acquire R2
+    cpu 3
+    acquire R1
+    cpu 2
+    release R1
+    release R2
+end
+
+process C arrive=0 pages=1
+    cpu 6
+end

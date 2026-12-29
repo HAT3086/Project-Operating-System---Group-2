@@ -1,0 +1,81 @@
+# Theme 8 hand check 3: Silberschatz Section 8.6.2 (deadlocked variant
+# where P2 requests 1 additional instance of C).
+# Resources: A=7, B=2, C=6. Processes: P0..P4 (PIDs 1..5).
+# Run with:
+#   ./ossim workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover min-cpu
+#   ./ossim workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover lowest-prio
+#
+# State at t=10 (after P0 finishes io 20 only at t=20):
+#   Allocation: P0=(0,1,0) P1=(2,0,0) P2=(3,0,3) P3=(2,1,1) P4=(0,0,2)
+#   Available:  (0,0,0)
+#   Request:    P0=(0,0,0) P1=(2,0,0)* P2=(0,0,1) P3=(1,0,0) P4=(0,0,2)
+#   (* ossim requests one resource type per acquire, so P1 blocks on A 2
+#      first and executes acquire C 2 immediately after A 2 is granted;
+#      the textbook lists simultaneous Request=(2,0,2).)
+#   Waiter order avoids FIFO head-of-line blocking in res_release():
+#     A.waiters = [P3(1), P1(2)]   (P3 blocks at t=5, P1 at t=9)
+#     C.waiters = [P2(1), P4(2)]   (P2 blocks at t=3, P4 at t=10)
+#   P0 reduces (Work=(0,1,0)); deadlocked set is {P1,P2,P3,P4} -> pids: 2 3 4 5.
+#
+# CPU used & priority at t=10:
+#   P1 (pid 2): cpu=4, prio=2
+#   P2 (pid 3): cpu=3, prio=8
+#   P3 (pid 4): cpu=2, prio=4
+#   P4 (pid 5): cpu=1, prio=1
+#
+# Expected recovery results:
+#   min-cpu:     RECOVER t=10 victim=5 policy=min-cpu lost_cpu=1     | finished=4/5 aborted=1 | recoveries=1 lost_cpu=1 | ticks=21
+#   lowest-prio: RECOVER t=10 victim=3 policy=lowest-prio lost_cpu=3 | finished=4/5 aborted=1 | recoveries=1 lost_cpu=3 | ticks=21
+
+resource A 7
+resource B 2
+resource C 6
+
+process P0 arrive=0 prio=5 pages=1
+    acquire B 1
+    io 20
+    cpu 1
+    release B 1
+end
+
+process P1 arrive=0 prio=2 pages=1
+    acquire A 2
+    io 5
+    cpu 4
+    acquire A 2
+    acquire C 2
+    cpu 1
+    release C 2
+    release A 4
+end
+
+process P2 arrive=0 prio=8 pages=1
+    acquire A 3
+    acquire C 3
+    cpu 3
+    acquire C 1
+    cpu 1
+    release C 4
+    release A 3
+end
+
+process P3 arrive=0 prio=4 pages=1
+    acquire A 2
+    acquire B 1
+    acquire C 1
+    cpu 2
+    acquire A 1
+    cpu 1
+    release C 1
+    release B 1
+    release A 3
+end
+
+process P4 arrive=0 prio=1 pages=1
+    acquire C 2
+    io 6
+    cpu 1
+    acquire C 2
+    cpu 1
+    release C 4
+end

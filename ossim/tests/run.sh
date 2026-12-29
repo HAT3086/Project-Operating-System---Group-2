@@ -137,6 +137,63 @@ check "Generator: local disk pattern, Clock and C-LOOK, finishes" \
       "$BIN $gen_b --frames 6 --replace clock --disk clook" "finished=4/4"
 rm -f "$gen_a" "$gen_b"
 
+# --- final theme: deadlock recovery (Theme 8) ------------------------------
+check_absent "Deadlock without --recover prints no recovery summary" \
+      "$BIN workloads/deadlock.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging" \
+      "recoveries="
+
+check "Recover deadlock.txt min-cpu: victim B (pid 2), lost 4" \
+      "$BIN workloads/deadlock.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover min-cpu" \
+      "RECOVER t=15 victim=2 policy=min-cpu lost_cpu=4"
+check "Recover deadlock.txt min-cpu: finished=2/3 aborted=1" \
+      "$BIN workloads/deadlock.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover min-cpu" \
+      "finished=2/3 aborted=1"
+check "Recover deadlock.txt min-cpu: summary recoveries=1 lost_cpu=4 first_deadlock=15" \
+      "$BIN workloads/deadlock.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover min-cpu" \
+      "recoveries=1 lost_cpu=4 first_deadlock=15"
+
+check "Recover deadlock.txt lowest-prio: tie picks B (pid 2), lost 4" \
+      "$BIN workloads/deadlock.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover lowest-prio" \
+      "RECOVER t=15 victim=2 policy=lowest-prio lost_cpu=4"
+check "Recover deadlock.txt lowest-prio: finished=2/3 aborted=1" \
+      "$BIN workloads/deadlock.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover lowest-prio" \
+      "finished=2/3 aborted=1"
+
+check "Recover recover_prio.txt min-cpu: victim B (pid 2), lost 4" \
+      "$BIN workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover min-cpu" \
+      "RECOVER t=15 victim=2 policy=min-cpu lost_cpu=4"
+check "Recover recover_prio.txt min-cpu: finished=2/3 aborted=1" \
+      "$BIN workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover min-cpu" \
+      "finished=2/3 aborted=1"
+check "Recover recover_prio.txt lowest-prio: victim A (pid 1), lost 5" \
+      "$BIN workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover lowest-prio" \
+      "RECOVER t=15 victim=1 policy=lowest-prio lost_cpu=5"
+check "Recover recover_prio.txt lowest-prio: finished=2/3 aborted=1" \
+      "$BIN workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover lowest-prio" \
+      "finished=2/3 aborted=1"
+check "Recover recover_prio.txt lowest-prio: summary recoveries=1 lost_cpu=5 first_deadlock=15" \
+      "$BIN workloads/recover_prio.txt --sched rr --quantum 2 --deadlock-every 5 --max-ticks 60 --no-paging --recover lowest-prio" \
+      "recoveries=1 lost_cpu=5 first_deadlock=15"
+
+check "Recover textbook Sec. 8.6.2 min-cpu: victim P4 (pid 5), lost 1" \
+      "$BIN workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover min-cpu" \
+      "RECOVER t=10 victim=5 policy=min-cpu lost_cpu=1"
+check "Recover textbook Sec. 8.6.2 min-cpu: finished=4/5 aborted=1" \
+      "$BIN workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover min-cpu" \
+      "finished=4/5 aborted=1"
+check "Recover textbook Sec. 8.6.2 min-cpu: summary recoveries=1 lost_cpu=1 first_deadlock=10" \
+      "$BIN workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover min-cpu" \
+      "recoveries=1 lost_cpu=1 first_deadlock=10"
+check "Recover textbook Sec. 8.6.2 lowest-prio: victim P2 (pid 3), lost 3" \
+      "$BIN workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover lowest-prio" \
+      "RECOVER t=10 victim=3 policy=lowest-prio lost_cpu=3"
+check "Recover textbook Sec. 8.6.2 lowest-prio: finished=4/5 aborted=1" \
+      "$BIN workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover lowest-prio" \
+      "finished=4/5 aborted=1"
+check "Recover textbook Sec. 8.6.2 lowest-prio: summary recoveries=1 lost_cpu=3 first_deadlock=10" \
+      "$BIN workloads/recover_textbook.txt --sched fcfs --no-paging --deadlock-every 5 --max-ticks 100 --recover lowest-prio" \
+      "recoveries=1 lost_cpu=3 first_deadlock=10"
+
 echo "---"
 echo "$pass passed, $skip skipped (not implemented yet), $([ $fail = 0 ] && echo 0 || echo some) failed"
 exit $fail
