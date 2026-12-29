@@ -1,0 +1,759 @@
+% COMP2040 Operating Systems - Final Presentation Slides (Group 02)
+% Compiler: Overleaf pdfLaTeX (standard packages only; no shell-escape).
+% Template: Replicated from VinUniversity COMP 2040 lecture slides
+%   (navy #114984 header bar, crimson #CA1F27 chevron & footer, Carlito sans,
+%    light blue #EAF1F8 rounded cards, official VinUni cover background).
+%
+% Slide count: 13 frames total (Cover + 11 content slides + Thank You / Q&A).
+% Timing budget: 12:00 max (paced to ~11:20 in SPEAKER_NOTES_AND_QA.md), 3:00 Q&A.
+% Search for "% TODO-FREEZE:" to fill final post-freeze plots, screenshots, and counts.
+
+\documentclass[aspectratio=169,10pt,xcolor={table}]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[sfdefault]{carlito}
+\usepackage{inconsolata}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+\graphicspath{{./assets/}{./plots/}{../../ossim/exp/plots/}}
+
+% --- VinUniversity COMP 2040 Lecture Color Palette (measured from PPTX) ---
+\definecolor{vinNavy}{HTML}{114984}      % header bar, subheadings, card titles
+\definecolor{vinBlue}{HTML}{194F85}      % table headers, accent nodes
+\definecolor{vinRed}{HTML}{CA1F27}       % left chevron triangle & footer bar
+\definecolor{vinBrightRed}{HTML}{E11D2E} % thick accent rule on cover slide
+\definecolor{vinLight}{HTML}{EAF1F8}     % rounded card background
+\definecolor{vinRowAlt}{HTML}{E7EFF7}    % alternating table row tint
+\definecolor{vinBorder}{HTML}{CAD9E7}    % subtle card & table border
+\definecolor{vinText}{HTML}{202122}      % primary dark body text
+\definecolor{vinMuted}{HTML}{5F6B7A}     % captions, annotations, placeholders
+\definecolor{vinOkBg}{HTML}{E6F4EA}      % subtle green pass badge fill
+\definecolor{vinOkFg}{HTML}{137333}      % subtle green pass badge text
+
+% --- Beamer Theme Setup ---
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=1.05cm, text margin right=0.80cm}
+
+\setbeamercolor{normal text}{fg=vinText,bg=white}
+\setbeamercolor{structure}{fg=vinNavy}
+\setbeamercolor{itemize item}{fg=vinNavy}
+\setbeamercolor{itemize subitem}{fg=vinRed}
+\setbeamercolor{footline}{bg=vinRed,fg=white}
+
+\setbeamertemplate{itemize item}{\raisebox{0.18ex}{\tiny$\bullet$}}
+\setbeamertemplate{itemize subitem}{\color{vinRed}\textendash}
+\setlength{\leftmargini}{1.2em}
+\setlength{\leftmarginii}{1.1em}
+
+% Remove default headline so content starts right under the custom navy bar.
+\setbeamertemplate{headline}{}
+
+% Custom VinUni Header Bar + Crimson Left Chevron
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{tikzpicture}[remember picture,overlay]
+    % Top navy banner
+    \fill[vinNavy]
+      (current page.north west) rectangle ([yshift=-1.35cm]current page.north east);
+    % Left crimson chevron triangle (tip at x = 0.88cm, safely left of text margin 1.05cm)
+    \fill[vinRed]
+      ([yshift=-0.48cm]current page.north west) --
+      ([xshift=0.88cm,yshift=-1.35cm]current page.north west) --
+      ([yshift=-2.22cm]current page.north west) -- cycle;
+    % White bold frame title
+    \node[anchor=west,text=white,font=\Large\bfseries]
+      at ([xshift=1.12cm,yshift=-0.69cm]current page.north west)
+      {\insertframetitle};
+  \end{tikzpicture}%
+  \vbox to 1.24cm{\vfil}%
+}
+
+% Custom VinUni Thin Crimson Footer Bar + White Slide Number
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=0.34cm,dp=0.10cm]{footline}%
+    \hspace{0.45cm}%
+    {\tiny COMP 2040 \textperiodcentered\ Operating Systems \textperiodcentered\ Group 02 (\code{ossim})}%
+    \hfill%
+    {\scriptsize\bfseries\insertframenumber}%
+    \hspace{0.35cm}%
+  \end{beamercolorbox}%
+}
+
+% --- Helper Macros ---
+\newcommand{\code}[1]{{\ttfamily\small #1}}
+\newcommand{\codesm}[1]{{\ttfamily\scriptsize #1}}
+
+% Rounded VinUni card (Lecture 1 Slide 2 style)
+\newcommand{\vinunicard}[4][4.05cm]{%
+  % #1 = text width (optional, default 4.05cm), #2 = min height, #3 = title, #4 = body
+  \begin{tikzpicture}
+    \node[
+      fill=vinLight,
+      draw=vinBorder,
+      line width=0.6pt,
+      rounded corners=4pt,
+      inner xsep=6.5pt,
+      inner ysep=5.5pt,
+      text width=#1,
+      minimum height=#2,
+      align=left,
+      anchor=north west
+    ] {%
+      {\textcolor{vinNavy}{\textbf{#3}}}\\[2.5pt]%
+      {\footnotesize\raggedright #4}%
+    };
+  \end{tikzpicture}%
+}
+
+% Compact highlight / setup / finding strip
+\newcommand{\accentbanner}[1]{%
+  \begin{tikzpicture}
+    \node[
+      fill=vinLight,
+      draw=vinNavy!35,
+      line width=0.6pt,
+      rounded corners=3pt,
+      inner xsep=7pt,
+      inner ysep=4.5pt,
+      text width=\dimexpr\textwidth-15.2pt\relax,
+      align=left
+    ] {{\footnotesize #1}};
+  \end{tikzpicture}%
+}
+
+% Clean dashed placeholder for pending post-freeze plots / screenshots
+\newcommand{\placeholderbox}[4]{%
+  % #1 = box width, #2 = box height, #3 = title, #4 = details
+  \begin{tikzpicture}
+    \node[
+      fill=vinLight!55,
+      draw=vinNavy!55,
+      dashed,
+      line width=0.9pt,
+      rounded corners=4pt,
+      minimum width=#1,
+      minimum height=#2,
+      text width=\dimexpr#1-18pt\relax,
+      align=center,
+      inner sep=7pt
+    ] {%
+      {\textcolor{vinNavy}{\small\textbf{#3}}}\\[4pt]%
+      {\scriptsize\textcolor{vinMuted}{#4}}%
+    };
+  \end{tikzpicture}%
+}
+
+\newcommand{\speakerbadge}[1]{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[
+      anchor=east,
+      fill=white!18!vinNavy,
+      draw=white!40,
+      line width=0.4pt,
+      rounded corners=2.5pt,
+      inner xsep=5pt,
+      inner ysep=2pt,
+      text=white,
+      font=\scriptsize
+    ] at ([xshift=-0.55cm,yshift=-0.69cm]current page.north east) {#1};
+  \end{tikzpicture}%
+}
+
+\arrayrulecolor{vinBorder}
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.18}
+
+\title{COMP 2040 --- Operating Systems: ossim}
+\author{Group 02: Hoang Anh Tu, Nguyen Quang Huy, Vu Hoang Giang}
+\date{December 30, 2026}
+
+\begin{document}
+
+% =========================================================================
+% SLIDE 1: COVER (VinUniversity Official Background) - Tu (0:15)
+% =========================================================================
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    % Official VinUni campus + logo background extracted from Lecture 6 PPTX
+    \node[anchor=center,inner sep=0pt] at (current page.center) {%
+      \includegraphics[width=\paperwidth,height=\paperheight]{vinuni_title_bg.jpg}%
+    };
+    % Title block aligned cleanly right of VinUni logo and above bottom band
+    \node[anchor=north west,text=white,font=\fontsize{23}{27}\selectfont\bfseries]
+      at ([xshift=4.45cm,yshift=-2.15cm]current page.north west)
+      {COMP 2040 --- Operating Systems};
+    \node[anchor=north west,text=white,font=\fontsize{15}{19}\selectfont\bfseries]
+      at ([xshift=4.45cm,yshift=-3.10cm]current page.north west)
+      {ossim: Kernel Simulator \& Deadlock Recovery};
+    % Thick red accent rule matching lecture cover
+    \draw[vinBrightRed,line width=2.8pt]
+      ([xshift=4.48cm,yshift=-4.02cm]current page.north west) --
+      ([xshift=7.08cm,yshift=-4.02cm]current page.north west);
+    % Group & member metadata
+    \node[anchor=north west,text=white,align=left]
+      at ([xshift=4.45cm,yshift=-4.38cm]current page.north west) {%
+        {\normalsize\textbf{Group 02} \textperiodcentered\ College of Engineering \& Computer Science}\\[4pt]
+        {\small Hoang Anh Tu (V202401388) \textperiodcentered\ Nguyen Quang Huy (V202401400) \textperiodcentered\ Vu Hoang Giang (V202401411)}\\[6pt]
+        {\footnotesize\texttt{github.com/HAT3086/Project-Operating-System-{-}-Group-2} \quad|\quad Fall 2026 \textperiodcentered\ Dec 30, 2026}%
+      };
+  \end{tikzpicture}
+\end{frame}
+
+% =========================================================================
+% SLIDE 2: OBJECTIVES & SCOPE (Lecture 1 Slide 2 Card Grid) - Tu (0:45)
+% =========================================================================
+\begin{frame}{Project Objectives \& Simulator Scope}
+  \speakerbadge{Tu \textperiodcentered\ 1:00 (Slides 1--2)}
+  \vspace{-0.15cm}
+  \accentbanner{%
+    \textcolor{vinNavy}{\textbf{ossim}} --- a tick-driven C99 kernel simulator (\code{-std=c99 -Wall -Wextra -Werror}, zero external libraries) uniting CPU scheduling, deadlock handling, virtual memory, and disk I/O with reproducible experiments.%
+  }
+
+  \vspace{0.32cm}
+  \noindent
+  \vinunicard[4.00cm]{2.05cm}{CPU Scheduling}{%
+    Six policies on a shared ready-queue framework: \code{FCFS}, \code{RR}, \code{SJF}, \code{SRTF}, \code{PRIO}, and 3-level \code{MLFQ}.%
+  }\hfill
+  \vinunicard[4.00cm]{2.05cm}{Deadlock Detection}{%
+    Multi-instance textbook Sec.\,8.6.2 detection over \code{Available}, \code{Allocation}, and \code{Request} matrices.%
+  }\hfill
+  \vinunicard[4.00cm]{2.05cm}{Page Replacement}{%
+    Global \code{FIFO}, \code{LRU}, and \code{Clock} replacement over \code{-{}-frames}, with disk-backed page-in latency.%
+  }
+
+  \vspace{0.28cm}
+  \noindent
+  \vinunicard[4.00cm]{2.05cm}{Disk Scheduling}{%
+    \code{FCFS}, \code{SSTF}, \code{SCAN} (via cylinder edges), and \code{C-LOOK} over seek-modeled disk requests.%
+  }\hfill
+  \vinunicard[4.00cm]{2.05cm}{Workload Generator}{%
+    Deterministic Python\,3 generator (\code{-{}-seed}) with hot-set page locality and local/random disk patterns.%
+  }\hfill
+  \vinunicard[4.00cm]{2.05cm}{Theme 8 \& Experiments}{%
+    Opt-in \code{-{}-recover} (two victim policies) plus three multi-seed experiments with CSV-backed plots.%
+  }
+\end{frame}
+
+% =========================================================================
+% SLIDE 3: HOW THE KERNEL WORKS (Tick Loop & Events) - Huy (1:00)
+% =========================================================================
+\begin{frame}{How the Kernel Works: Tick Loop \& Events}
+  \speakerbadge{Huy \textperiodcentered\ 1:00}
+  \vspace{-0.15cm}
+  {\footnotesize\textcolor{vinMuted}{Each iteration of \code{kernel\_run()} in \code{src/kernel.c} advances simulation time by one discrete tick (\code{now++}):}}
+
+  \vspace{0.24cm}
+  \begin{center}
+  \begin{tikzpicture}[
+    stepbox/.style={
+      rectangle, rounded corners=4pt,
+      fill=vinLight, draw=vinBlue, line width=0.8pt,
+      minimum width=2.82cm, minimum height=1.08cm,
+      text width=2.62cm, align=center, font=\footnotesize
+    },
+    execbox/.style={
+      stepbox, fill=vinNavy, text=white, draw=vinNavy
+    },
+    arr/.style={-{Stealth[length=2.5mm,width=2mm]}, thick, vinBlue},
+    looparr/.style={-{Stealth[length=2.5mm,width=2mm]}, thick, vinRed, dashed}
+  ]
+    % Row 1: steps 1 -> 4
+    \node[stepbox] (s1) at (0,0)     {\textcolor{vinNavy}{\textbf{1. deliver\_events()}}\\[-1pt]{\scriptsize arrivals, I/O \& disk done}};
+    \node[stepbox] (s2) at (3.55,0)  {\textcolor{vinNavy}{\textbf{2. wake\_frame\_waiters()}}\\[-1pt]{\scriptsize retry blocked faults}};
+    \node[stepbox] (s3) at (7.10,0)  {\textcolor{vinNavy}{\textbf{3. disk\_kick()}}\\[-1pt]{\scriptsize start idle disk request}};
+    \node[stepbox] (s4) at (10.65,0) {\textcolor{vinNavy}{\textbf{4. preempt / dispatch}}\\[-1pt]{\scriptsize \codesm{should\_preempt()}, \codesm{pick()}}};
+
+    % Row 2: steps 5 -> 8 (left-to-right for easy reading)
+    \node[stepbox] (s5) at (0,-1.85)     {\textcolor{vinNavy}{\textbf{5. account()}}\\[-1pt]{\scriptsize +1 wait or block tick}};
+    \node[execbox] (s6) at (3.55,-1.85)  {\textbf{6. execute\_tick()}\\[-1pt]{\scriptsize mem ref, fault or 1 CPU tick}};
+    \node[stepbox] (s7) at (7.10,-1.85)  {\textcolor{vinNavy}{\textbf{7. disk\_kick()}}\\[-1pt]{\scriptsize dispatch new page-ins}};
+    \node[stepbox] (s8) at (10.65,-1.85) {\textcolor{vinNavy}{\textbf{8. deadlock\_check()}}\\[-1pt]{\scriptsize if \codesm{now \% k == 0}; \codesm{now++}}};
+
+    % Arrows Row 1
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+    % Connector Row 1 -> Row 2
+    \draw[arr] (s4.south) -- ++(0,-0.27) -| (s5.north);
+    % Arrows Row 2
+    \draw[arr] (s5) -- (s6);
+    \draw[arr] (s6) -- (s7);
+    \draw[arr] (s7) -- (s8);
+    % Loop-back arrow to next tick
+    \draw[looparr] (s8.east) -- ++(0.35,0) |- ([yshift=0.32cm]s1.north) node[pos=0.73,above,font=\scriptsize,text=vinRed] {next tick while \codesm{finished < nprocs \&\& now < max\_ticks}} -| (s1.north);
+  \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.18cm}
+  \noindent
+  \vinunicard[4.00cm]{1.85cm}{Event Min-Heap}{%
+    \codesm{EV\_ARRIVAL}, \codesm{EV\_IO\_DONE}, and \codesm{EV\_DISK\_DONE} pop in exact tick order before scheduling decisions run.%
+  }\hfill
+  \vinunicard[4.00cm]{1.85cm}{Zero-Time Operations}{%
+    \codesm{kernel\_advance()} handles \code{signal}, \code{release}, and unblocked \code{wait}/\code{acquire} instantly; consecutive CPU bursts keep the CPU.%
+  }\hfill
+  \vinunicard[4.00cm]{1.85cm}{Faults \& Frame Waiters}{%
+    A page fault burns 1 kernel tick (Gantt \code{-1}) and submits \codesm{DR\_PAGEIN}. If every frame is loading, the job waits in \codesm{W\_PAGE}.%
+  }
+\end{frame}
+
+% =========================================================================
+% SLIDE 4: CPU SCHEDULERS & MLFQ CHOICES - Tu (1:00)
+% =========================================================================
+\begin{frame}{CPU Schedulers \& Our MLFQ Choices}
+  \speakerbadge{Tu \textperiodcentered\ 1:00}
+  \vspace{-0.1cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Six Policies in \code{src/sched.c}}}}\\[3pt]
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.35cm}@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Policy}} &
+        \textcolor{white}{\textbf{Pick rule}} &
+        \textcolor{white}{\textbf{Preemption}} &
+        \textcolor{white}{\textbf{Ties}} \\
+        \textbf{FCFS} & Ready-queue head & None & Arrival / FIFO \\
+        \textbf{RR}   & Ready-queue head & After \code{q} ticks & FIFO \\
+        \textbf{SJF}  & Min \codesm{burst\_remaining} & None & FIFO \\
+        \textbf{SRTF} & Min \codesm{burst\_remaining} & Strictly shorter ready job & Keep CPU; FIFO \\
+        \textbf{PRIO} & Min \code{priority} (\#) & Higher prio now; equal after \code{q} & RR among peers \\
+        \textbf{MLFQ} & Highest non-empty level (L0--L2) & Higher level now, or full quantum & FIFO per level \\
+      \end{tabularx}}
+      \vspace{0.25cm}
+
+      \accentbanner{%
+        \textbf{Shared queue design:} \codesm{q\_pop\_min()} scans oldest-first with strict \code{<}, guaranteeing deterministic FIFO tie-breaking by queue entry time rather than PID. Note that \code{SJF}/\code{SRTF} use exact \emph{current} CPU burst length.%
+      }
+    \end{column}
+
+    \begin{column}{0.39\textwidth}
+      \vinunicard[5.00cm]{4.95cm}{Our MLFQ Design Choices}{%
+        \begin{itemize}
+          \item \textbf{3 FIFO levels:} \code{L0}, \code{L1}, \code{L2} with quanta \code{q}, \code{2q}, \code{4q}; new arrivals enter \code{L0} tail.
+          \item \textbf{Boundary demotion:} exhausting a quantum demotes one level (max \code{L2})---even if blocking at that exact tick.
+          \item \textbf{Early block:} keeps current level and resets quantum budget on wake-up.
+          \item \textbf{Interrupted quantum:} preempted by higher level $\Rightarrow$ keeps ticks already spent.
+          \item \textbf{Priority boost:} every \code{20} ticks (\code{t=20,40,\dots}), even while CPU idle; merges \code{Q0$\to$Q1$\to$Q2} and resets blocked jobs.
+          \item \textbf{Zero-time ops:} bursts separated only by zero-time ops share one \code{PRIO}/\code{MLFQ} quantum.
+        \end{itemize}%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 5: PAGE REPLACEMENT & DISK SCHEDULING - Huy, Giang (1:00)
+% =========================================================================
+\begin{frame}{Page Replacement \& Disk Scheduling}
+  \speakerbadge{Huy, Giang \textperiodcentered\ 1:00}
+  \vspace{-0.1cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Page Replacement \normalfont\footnotesize(\code{src/mem.c} --- Huy)}}}\\[4pt]
+      {\scriptsize\textcolor{vinMuted}{Global over \code{-{}-frames}. Loading frames (\codesm{loading=true}) are skipped by every policy; \codesm{Clock} leaves their bit intact.}}\\[5pt]
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Policy}} &
+        \textcolor{white}{\textbf{State \& Eviction Rule}} \\
+        \textbf{FIFO} & Evict oldest loaded resident frame; simple queue baseline (vulnerable to Belady's anomaly). \\
+        \textbf{LRU} & Track \codesm{last\_used = now} on hit and load; evict smallest timestamp (tie: lower frame \#). \\
+        \textbf{Clock} & \codesm{referenced} bit set on load \emph{and} hit (one second chance); \codesm{clock\_hand} starts at 0, clears 1s, evicts first 0, advances past victim ($\le 2$ rounds). \\
+      \end{tabularx}}
+      \vspace{0.25cm}
+
+      \vinunicard[6.28cm]{1.35cm}{Why New Pages Start Referenced}{%
+        Setting \codesm{referenced=1} in \codesm{mem\_install()} prevents immediate eviction on the next fault; when all bits are 1, one sweep clears them and Clock falls back to FIFO order.%
+      }
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Disk Scheduling \normalfont\footnotesize(\code{src/disk.c} --- Giang)}}}\\[4pt]
+      {\scriptsize\textcolor{vinMuted}{Pending queue stays oldest-first; \codesm{nearest\_in\_dir()} finds the closest request ahead. Seek time: $\lceil \Delta / 10 \rceil + 1$ ticks.}}\\[5pt]
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Policy}} &
+        \textcolor{white}{\textbf{Selection Rule \& Movement}} \\
+        \textbf{FCFS} & Serve oldest pending request (no reordering). \\
+        \textbf{SSTF} & Smallest $|\text{cyl} - \text{head}|$; ties go to older request (strict \code{<}). \\
+        \textbf{SCAN} & Nearest ahead; if none, push edge (\code{0} or \code{199}) into \codesm{via[0]}, reverse direction, keep it. \\
+        \textbf{C-LOOK} & Nearest ahead; if none, jump to lowest (up) or highest (down) request. Jump counts; \codesm{via[]} empty. \\
+      \end{tabularx}}
+      \vspace{0.25cm}
+
+      \vinunicard[6.28cm]{1.35cm}{Busy-Disk Semantics}{%
+        Requests arriving while the head is moving wait until the active seek completes---they never preempt mid-flight (validated by \codesm{cp2\_disk\_busy.txt}: SSTF 50 vs.\ FCFS 75).%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 6: VALIDATION & METHODOLOGY - Tu (1:00)
+% =========================================================================
+\begin{frame}{Validation \& Experimental Methodology}
+  \speakerbadge{Tu \textperiodcentered\ 1:00}
+  \vspace{-0.1cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.56\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Textbook \& Hand-Computed Checks (\code{tests/run.sh})}}}\\[4pt]
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.25cm}@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Module}} &
+        \textcolor{white}{\textbf{Workload / Reference}} &
+        \textcolor{white}{\textbf{Result}} \\
+        \textbf{CPU Sched.} & \codesm{cp1\_hand.txt} (6 policies) + 8 MLFQ edge cases & Exact W/R/T \& Gantt \\
+        \textbf{Deadlock} & \codesm{deadlock.txt} + multi-instance safe/unsafe & Sorted PIDs once \\
+        \textbf{Paging} & Sec.\,10.4 (\code{15/12}) \& \codesm{cp2\_clock.txt} (\code{9/8/7}) & All match \\
+        \textbf{Disk} & Sec.\,11.2 (\code{640/236/236/322}), up/down, busy (\code{50/75}) & All 6 + busy match \\
+        \textbf{Theme 8} & \codesm{deadlock}, \codesm{recover\_prio}, Sec.\,8.6.2 & Hand-traced \textbf{[TBD]}$^*$ \\
+        \textbf{Belady} & \code{1,2,3,4,1,2,5,1,2,3,4,5}, 3 vs.\ 4 frames & Pending \textbf{[TBD]}$^*$ \\
+      \end{tabularx}}
+      \vspace{0.22cm}
+
+      % TODO-FREEZE: update final make test count after merging final-recover and final-exp
+      \begin{tikzpicture}
+        \node[fill=vinOkBg,draw=vinOkFg!45,rounded corners=3pt,inner xsep=7pt,inner ysep=5pt,text width=7.38cm,align=left] {%
+          {\footnotesize\textcolor{vinOkFg}{\textbf{Baseline \code{main}: 59 passed, 0 skipped, 0 failed}}}\\[-1pt]
+          {\scriptsize\textcolor{vinMuted}{$^*$Theme 8 \& Belady checks are added to \codesm{tests/run.sh} at freeze (Tue 17:00).}}%
+        };
+      \end{tikzpicture}
+    \end{column}
+
+    \begin{column}{0.41\textwidth}
+      \vinunicard[5.32cm]{4.95cm}{Reproducible Experiment Pipeline}{%
+        \begin{itemize}
+          \item \textbf{Generator (\codesm{gen/gen\_workload.py}):}
+            stdlib Python\,3; single \code{Random(seed)} so identical flags always yield byte-identical files (\code{cmp} tested).
+          \item \textbf{Locality \& disk models:}
+            hot-set pages (\codesm{-{}-hot-pages}, \codesm{-{}-locality}) plus \code{random} or \code{local} ($\pm$spread) cylinder patterns.
+          \item \textbf{Robustness:}
+            100/100 default seeds complete under \code{LRU + SCAN}.
+          \item \textbf{Runner (\codesm{exp/run\_exp.py}):}
+            sweeps parameter grids over \textbf{10--30 seeds}, parses \code{key=value} summaries into committed CSVs.
+          \item \textbf{Single source of truth:}
+            every plot and number on these slides and in the report comes from those CSVs.
+        \end{itemize}%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 7: THEME 8 - DEADLOCK RECOVERY - Giang (1:30)
+% =========================================================================
+\begin{frame}{Theme 8: Deadlock Recovery (\code{-{}-recover})}
+  \speakerbadge{Giang \textperiodcentered\ 1:30}
+  \vspace{-0.1cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.47\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Design: Opt-In Recovery Loop}}}\\[3pt]
+      {\footnotesize
+      \begin{itemize}
+        \item \textbf{CLI switch:} \codesm{-{}-recover min-cpu|lowest-prio}.\\
+              Off by default $\Rightarrow$ \emph{zero change} to all 59 baseline checks.
+        \item \textbf{Loop in \codesm{deadlock\_check()}:}
+          \begin{enumerate}
+            \item Log \codesm{DEADLOCK t=<tick> pids: ...}
+            \item Pick victim from deadlocked set.
+            \item Log \codesm{RECOVER t=<t> victim=<pid> policy=<p> lost\_cpu=<c>}.
+            \item Call \codesm{kernel\_abort(victim)} (frees held resources \& frames, wakes waiters).
+            \item Re-run detection until deadlock-free.
+          \end{enumerate}
+        \item \textbf{Summary line:} \codesm{recoveries=<n> lost\_cpu=<total>}.
+      \end{itemize}}
+      \vspace{0.12cm}
+
+      \vinunicard[6.12cm]{1.62cm}{Victim Policies \& Anti-Repeat Guard}{%
+        \textbf{\code{min-cpu}:} smallest \codesm{cpu\_time} (least lost work).\\
+        \textbf{\code{lowest-prio}:} largest priority number (smaller = higher).\\
+        \textbf{Tie-break:} smaller \codesm{cpu\_time}, then larger \code{pid}.\\
+        \textbf{Guard:} permanent termination ensures no victim can be picked twice.%
+      }
+    \end{column}
+
+    \begin{column}{0.50\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Hand-Traced Recovery Checks}}} {\scriptsize\textcolor{vinMuted}{(pending \codesm{final-recover} verify)}}\\[4pt]
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X c c@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Workload}} &
+        \textcolor{white}{\textbf{Policy}} &
+        \textcolor{white}{\textbf{Victim (why)}} &
+        \textcolor{white}{\textbf{Lost}} &
+        \textcolor{white}{\textbf{Done}} \\
+        \codesm{deadlock.txt} & \codesm{min-cpu} & B (pid\,2, cpu 4$<$5) & 4 & 2/3 \\
+        {\tiny (\code{t=15}, p=5/5)} & \codesm{lowest-prio} & B (pid\,2, tie: cpu 4) & 4 & 2/3 \\
+        \codesm{recover\_prio.txt} & \codesm{min-cpu} & B (pid\,2, cpu 4$<$5) & 4 & 2/3 \\
+        {\tiny (A p=9, B p=1)} & \codesm{lowest-prio} & A (pid\,1, prio 9$>$1) & 5 & 2/3 \\
+        \codesm{recover\_textbook} & \codesm{min-cpu} & P4 (pid\,5, cpu 1) & 1 & 4/5 \\
+        {\tiny (Sec.\,8.6.2, \code{t=10})} & \codesm{lowest-prio} & P2 (pid\,3, prio 8) & 3 & 4/5 \\
+      \end{tabularx}}
+      \vspace{0.20cm}
+
+      \vinunicard[6.54cm]{1.85cm}{Modeling Silberschatz Sec.\,8.6.2 (\codesm{A=7, B=2, C=6})}{%
+        \begin{itemize}
+          \item Deadlocked set at \code{t=10}: P1--P4 (PIDs \code{2 3 4 5}); \code{P0} reduces first with \code{Work=(0,1,0)}.
+          \item \code{P1} issues sequential \code{acquire A 2}, \code{acquire C 2} because \code{ossim} requests one resource type per op.
+          \item Waiter timing avoids FIFO head-of-line blocking in \codesm{res\_release()}.
+        \end{itemize}%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 8: EXPERIMENT 1 - SCHEDULERS VS I/O (FULLY POPULATED) - Tu (1:00)
+% =========================================================================
+\begin{frame}{Experiment 1: CPU Schedulers vs.\ I/O Intensity}
+  \speakerbadge{Tu \textperiodcentered\ 1:00}
+  \vspace{-0.18cm}
+  \accentbanner{%
+    \textbf{Setup:} \code{8} procs, \codesm{-{}-disk-prob 0}, \code{p $\in$ \{0, 0.25, 0.5, 0.75, 1\}}, \textbf{20 seeds}/point, \code{q=4}, \codesm{-{}-no-paging} (\textbf{600/600} runs complete; \codesm{ossim/exp/io\_sched.csv}). Mean line + shaded min--max band; gray lines show the other 5 schedulers.%
+  }
+
+  \vspace{0.20cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.49\textwidth}
+      \includegraphics[width=\linewidth]{io_waiting.pdf}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \includegraphics[width=\linewidth]{io_response.pdf}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.18cm}
+  \accentbanner{%
+    \textcolor{vinNavy}{\textbf{Finding:}} \textbf{MLFQ} delivers the lowest response time at every \code{p} (\code{9.9 $\to$ 8.2} ticks). As I/O rises, \textbf{FCFS} yields on every \code{io} op---cutting response (\code{48.0 $\to$ 14.0}) while raising waiting (\code{48.0 $\to$ 74.4}, matching RR/MLFQ)---whereas \textbf{SJF/SRTF/PRIO} keep waiting \textbf{$\sim$33\% lower} (49.7--50.7).%
+  }
+\end{frame}
+
+% =========================================================================
+% SLIDE 9: EXPERIMENT 2 - FRAMES, THRASHING & BELADY - Huy (1:00)
+% =========================================================================
+\begin{frame}{Experiment 2: Frames, Thrashing \& Belady's Anomaly}
+  \speakerbadge{Huy \textperiodcentered\ 1:00}
+  \vspace{-0.18cm}
+  \accentbanner{%
+    \textbf{Setup:} \code{4} procs, \code{16} pages (\code{4} hot, locality \code{0.8}), bursts 40--80, \textbf{10 seeds}; \codesm{-{}-frames $\in$ \{4, 8, 12, 16, 24, 32, 48, 64\}}; \code{FIFO}, \code{LRU}, \code{Clock} (\codesm{ossim/exp/paging.csv}).%
+  }
+
+  \vspace{0.20cm}
+  % TODO-FREEZE: replace both placeholder boxes with Huy's paging_faults.pdf and paging_util.pdf
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.485\textwidth}
+      \placeholderbox{6.82cm}{3.55cm}{Plot 2A: Page Faults vs.\ Frames}{%
+        Insert \codesm{paging\_faults.pdf} after Tue 17:00 freeze.\\
+        Compare FIFO, LRU, Clock (mean + min--max over 10 seeds).%
+      }
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \placeholderbox{6.82cm}{3.55cm}{Plot 2B: CPU Utilization vs.\ Frames}{%
+        Insert \codesm{paging\_util.pdf} after Tue 17:00 freeze.\\
+        Mark sharp utilization drop showing onset of thrashing.%
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.22cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.53\textwidth}
+      % TODO-FREEZE: fill Clock Belady faults & verified ossim column
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l c c >{\raggedright\arraybackslash}X@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Belady String}} &
+        \textcolor{white}{\textbf{3 frames}} &
+        \textcolor{white}{\textbf{4 frames}} &
+        \textcolor{white}{\textbf{Note}} \\
+        \textbf{FIFO}  & 9  & 10 & Anomaly (+1 fault) \\
+        \textbf{LRU}   & 10 & 8  & Stack alg.\ (never anomalous) \\
+        \textbf{Clock} & \textbf{[TBD]} & \textbf{[TBD]} & Hand trace + \code{ossim} \\
+      \end{tabularx}}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      % TODO-FREEZE: add exact thrashing threshold & Clock anomaly result
+      \vinunicard[5.72cm]{1.38cm}{Key Takeaway (Pending CSV Check)}{%
+        \code{1,2,3,4,1,2,5,1,2,3,4,5}: FIFO grows from 9 to 10 faults while LRU drops 10 to 8. \textbf{[TBD: thrashing frame count \& Clock result.]}%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 10: EXPERIMENT 3 (THEME) - DETECTION INTERVAL - Giang (1:00)
+% =========================================================================
+\begin{frame}{Experiment 3 (Theme): Detection Interval \& Victim Policy}
+  \speakerbadge{Giang \textperiodcentered\ 1:00}
+  \vspace{-0.18cm}
+  \accentbanner{%
+    \textbf{Setup:} \codesm{exp/gen\_deadlock.py} (\code{12} procs, \code{6} single-instance resources, seeds 1--30); \codesm{-{}-deadlock-every $\in$ \{1, 5, 10, 20, 40, 80\}}; \codesm{min-cpu} vs.\ \codesm{lowest-prio}; \code{RR q=2}, \codesm{-{}-no-paging}.%
+  }
+
+  \vspace{0.20cm}
+  % TODO-FREEZE: replace both placeholder boxes with Giang's recover_util.pdf and recover_lost_cpu.pdf
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.485\textwidth}
+      \placeholderbox{6.82cm}{3.55cm}{Plot 3A: Utilization vs.\ Detection Interval}{%
+        Insert \codesm{recover\_util.pdf} after Tue 17:00 freeze.\\
+        One line per victim policy (\codesm{min-cpu}, \codesm{lowest-prio}).%
+      }
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \placeholderbox{6.82cm}{3.55cm}{Plot 3B: Lost CPU vs.\ Detection Interval}{%
+        Insert \codesm{recover\_lost\_cpu.pdf} after Tue 17:00 freeze.\\
+        Policy dominates lost work; deadlocked jobs burn 0 CPU.%
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.22cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.53\textwidth}
+      % TODO-FREEZE: fill mean checks (ticks / interval) from Giang's CSV
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l*{6}{>{\centering\arraybackslash}X}@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Interval $k$}} &
+        \textcolor{white}{\textbf{1}} &
+        \textcolor{white}{\textbf{5}} &
+        \textcolor{white}{\textbf{10}} &
+        \textcolor{white}{\textbf{20}} &
+        \textcolor{white}{\textbf{40}} &
+        \textcolor{white}{\textbf{80}} \\
+        \textbf{Checks ($\text{ticks}/k$)} & [TBD] & [TBD] & [TBD] & [TBD] & [TBD] & [TBD] \\
+      \end{tabularx}}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \vinunicard[5.72cm]{1.28cm}{Discussion Note}{%
+        Checking more often cuts unnoticed idle time but increases detector runs. Avg.\ waiting/turnaround are omitted since aborted jobs drop out.%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 11: LIVE DEMO (+ SCREENSHOT FALLBACK) - Giang (1:30)
+% =========================================================================
+\begin{frame}{Live Demo: Deadlock Recovery in Action}
+  \speakerbadge{Giang \textperiodcentered\ 1:30}
+  \vspace{-0.18cm}
+  \accentbanner{%
+    \textbf{Demo command:} \codesm{./ossim workloads/deadlock.txt -{}-sched rr -{}-quantum 2 -{}-deadlock-every 5 -{}-no-paging -{}-recover min-cpu|lowest-prio -{}-trace -{}-gantt}%
+  }
+
+  \vspace{0.24cm}
+  % TODO-FREEZE: replace placeholders with real screenshots (Giang Tue 17:00-19:30)
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.485\textwidth}
+      \placeholderbox{6.82cm}{4.25cm}{Demo Fallback 1: Web UI / Summary \& Gantt}{%
+        Insert screenshot of \codesm{ossim/ui/index.html}\\
+        (or terminal summary + Gantt timeline)\\[4pt]
+        Shows summary cards, CPU Gantt chart, and\\
+        per-process CSV table on \codesm{deadlock.txt}.%
+      }
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \placeholderbox{6.82cm}{4.25cm}{Demo Fallback 2: Event Trace \& Recovery}{%
+        Insert screenshot highlighting \code{DEADLOCK} and \code{RECOVER}\\[4pt]
+        Demonstrates \codesm{DEADLOCK t=15 pids: 1 2} $\to$\\
+        \codesm{RECOVER t=15 victim=...} and policy split on\\
+        \codesm{workloads/recover\_prio.txt} (\code{B} vs.\ \code{A}).%
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.20cm}
+  {\scriptsize\textcolor{vinMuted}{\textbf{Fallback ready:} \codesm{ossim/ui/index.html} is a single self-contained page (no server, no build step) loading recorded runs from \codesm{samples.js}. If the UI misses the Wed 11:00 cutoff, live demo runs directly in the terminal using these screenshots as backup.}}
+\end{frame}
+
+% =========================================================================
+% SLIDE 12: CONCLUSIONS, LIMITATIONS & WORK SPLIT - Huy (1:00)
+% =========================================================================
+\begin{frame}{Conclusions, Limitations \& Work Split}
+  \speakerbadge{Huy \textperiodcentered\ 1:00}
+  \vspace{-0.1cm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.46\textwidth}
+      \vinunicard[5.98cm]{2.45cm}{Key Takeaways}{%
+        \begin{itemize}
+          \item Core \code{ossim} passes all textbook and hand-computed checks across scheduling, deadlock detection, paging, and disk I/O.
+          \item Theme\,8 (\codesm{-{}-recover}) breaks multi-instance deadlocks cleanly with zero regression when disabled.
+          \item Multi-seed CSV experiments quantify I/O scheduling tradeoffs, thrashing/Belady behavior, and detection-interval cost.
+        \end{itemize}%
+      }
+      \vspace{0.22cm}
+
+      \vinunicard[5.98cm]{2.10cm}{Known Limitations}{%
+        \begin{itemize}
+          \item Global page replacement only (no per-process working set).
+          \item Deadlock detection tracks named resources, not semaphores.
+          \item \code{PRIO} has no aging; \code{SJF}/\code{SRTF} assume known burst lengths.
+          \item Recovery uses termination only (rollback is optional stretch).
+        \end{itemize}%
+      }
+    \end{column}
+
+    \begin{column}{0.51\textwidth}
+      {\small\textcolor{vinNavy}{\textbf{Group 02 Work Split \normalfont\footnotesize(Full Project)}}}\\[4pt]
+      % TODO-FREEZE: fill exact commit counts from `git shortlog -sne` on frozen main commit
+      {\scriptsize
+      \rowcolors{2}{vinRowAlt}{white}
+      \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X c@{}}
+        \rowcolor{vinBlue}
+        \textcolor{white}{\textbf{Member}} &
+        \textcolor{white}{\textbf{Owned Modules \& Deliverables}} &
+        \textcolor{white}{\textbf{Commits}} \\
+        \textbf{Hoang Anh Tu} & CP1 schedulers \& tests, \codesm{gen\_workload.py}, Theme\,8 hand traces, Exp.\,1 (I/O), all slides, report Sec.\,2.2/2.6/3/4.1 & [TBD] \\
+        \textbf{Nguyen Quang Huy} & LRU \& Clock, CP1/CP2 reports \& checks, \codesm{run\_exp.py}, Exp.\,2 (paging/Belady), final report assembly & [TBD] \\
+        \textbf{Vu Hoang Giang} & Deadlock design, SSTF/SCAN/C-LOOK, Theme\,8 \codesm{-{}-recover}, Exp.\,3 (theme), Web UI, report Sec.\,2.3/2.5/2.8/4.3 & [TBD] \\
+      \end{tabularx}}
+      \vspace{0.24cm}
+
+      \accentbanner{%
+        \textbf{Accountability:} Every member commits their own code and report sections from their own GitHub account. Exact commit counts above will be populated from \codesm{git shortlog -sne} on the frozen \code{main} commit.%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =========================================================================
+% SLIDE 13: THANK YOU & Q&A (Matches Lecture 6 Slide 59) - All (3:00 Q&A)
+% =========================================================================
+\begin{frame}{THANK YOU!}
+  \speakerbadge{All \textperiodcentered\ 3:00 Q\&A}
+  \vspace{0.35cm}
+
+  {\Large\textcolor{vinNavy}{\textbf{Questions \& Discussion}}}
+
+  \vspace{0.38cm}
+  \vinunicard[12.8cm]{2.05cm}{ossim --- Group 02 Final Project Summary}{%
+    {\small
+    \textbf{Course:} COMP 2040 --- Operating Systems (Fall 2026, VinUniversity)\\[4pt]
+    \textbf{Team:} Hoang Anh Tu (V202401388) \textperiodcentered\ Nguyen Quang Huy (V202401400) \textperiodcentered\ Vu Hoang Giang (V202401411)\\[4pt]
+    \textbf{Theme:} Theme 8 --- Deadlock Recovery (\code{-{}-recover min-cpu|lowest-prio})\\[4pt]
+    \textbf{Repository:} \code{https://github.com/HAT3086/Project-Operating-System-{-}-Group-2}}
+  }
+
+  \vspace{0.38cm}
+  {\small\textcolor{vinMuted}{Every group member is ready to answer questions on any simulator module, hand trace, or experiment.}}
+\end{frame}
+
+\end{document}
